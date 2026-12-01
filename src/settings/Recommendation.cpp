@@ -8,9 +8,9 @@ struct Preset {
 };
 // Same values as the presets offered by the first-run guide (ui/components/Onboarding.qml).
 constexpr Preset kPresets[] = {
-    {1280, 720, 30, 6000},    // Léger
-    {1920, 1080, 60, 16000},  // Équilibré
-    {2560, 1440, 60, 30000},  // Maximum
+    {1280, 720, 30, 6000},   // Léger
+    {1920, 1080, 60, 16000}, // Équilibré
+    {2560, 1440, 60, 30000}, // Maximum
 };
 } // namespace
 
