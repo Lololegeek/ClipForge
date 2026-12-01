@@ -37,6 +37,8 @@ class ObsEngine : public QObject {
     int queuedSaves_ = 0;
     std::atomic<quint64> replayGeneration_{0};
     QElapsedTimer elapsed_, saveElapsed_;
+    QElapsedTimer replayUp_;          // restarted when the replay output starts: the capture warms up before it
+    bool warmupPending_ = false;      // a save request is waiting for the capture to warm up
     QTimer *timer_ = nullptr;
     QTimer *watchdog_ = nullptr;
     obs_source_t *source_ = nullptr, *audio_ = nullptr, *mic_ = nullptr;
