@@ -125,14 +125,16 @@ void ObsEngine::start(Settings s) {
         obs_data_set_string(a, "device_id", "default");
         const char *audioType = "wasapi_output_capture";
         if (s.audio == "process") {
-            if (s.target.isEmpty() || s.mode == "display") {
+            // The app whose sound is kept can differ from the captured window (e.g. Discord while playing a game).
+            const QString app = s.audioTarget.isEmpty() ? s.target : s.audioTarget;
+            if (app.isEmpty() || s.appAudioMissing()) {
                 obs_data_release(a);
                 releasePipeline();
-                error("L'audio par application exige une fenêtre ou un jeu sélectionné.");
+                error("Choisissez l'application dont le son doit être enregistré.");
                 return;
             }
             audioType = "wasapi_process_output_capture";
-            obs_data_set_string(a, "window", s.target.toUtf8().constData());
+            obs_data_set_string(a, "window", app.toUtf8().constData());
             obs_data_set_int(a, "priority", 1);
         }
         audio_ = obs_source_create(audioType, "ClipForge audio", a, nullptr);

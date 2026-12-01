@@ -53,6 +53,28 @@ class CoreTests : public QObject {
         s.markerKey = make('H', kCtrl);
         QVERIFY(s.validate().isEmpty());
     }
+    void appOnlyAudio() {
+        auto s = cf::Settings::defaults();
+        s.audio = "process";
+        s.mode = "display";
+        s.target = "\\\\?\\DISPLAY1";
+        QVERIFY(!s.validate().isEmpty());               // a screen has no application to record
+        s.audioTarget = "Discord:Chrome_WidgetWin_1:Discord.exe";
+        QVERIFY(s.validate().isEmpty());                // Discord's sound while the screen is captured
+        QCOMPARE(cf::Settings::fromJson(s.json()).audioTarget, s.audioTarget);
+        s.mode = "window";
+        s.target = "Jeu:UnityWndClass:Game.exe";
+        s.audioTarget.clear();
+        QVERIFY(s.validate().isEmpty());                // no choice made: the captured window is the application
+        auto legacy = cf::Settings::defaults();         // an older file that asked for an app but chose none
+        legacy.audio = "process";
+        legacy.mode = "display";
+        legacy.target = "\\\\?\\DISPLAY1";
+        legacy.replaySeconds = 120;
+        legacy.repair();
+        QCOMPARE(legacy.audio, QString("system"));      // only that field falls back
+        QCOMPARE(legacy.replaySeconds, 120);
+    }
     void nativeResolution() {
         cf::Settings s = cf::Settings::defaults();
         s.width = 0;

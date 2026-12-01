@@ -24,6 +24,7 @@ QJsonObject Settings::json() const {
     STR(codec);
     STR(encoder);
     STR(audio);
+    STR(audioTarget);
     STR(microphone);
     STR(width);
     STR(height);
@@ -78,6 +79,7 @@ Settings Settings::fromJson(const QJsonObject &o) {
     S(codec);
     S(encoder);
     S(audio);
+    S(audioTarget);
     S(microphone);
     I(width);
     I(height);
@@ -131,6 +133,8 @@ QString Settings::validate() const {
         return "Mode ou codec non pris en charge.";
     if (!QStringList{"disabled", "system", "process"}.contains(audio))
         return "Source audio invalide.";
+    if (appAudioMissing())
+        return "Choisissez l'application dont le son doit être enregistré.";
     if (!hotkey::valid(saveKey) || hotkey::mods(saveKey) & hotkey::kShift)
         return "Raccourci de sauvegarde invalide : une touche F1–F24, ou Ctrl/Alt + une touche (Maj est réservé au replay complet).";
     const int fullKey = saveKey | (hotkey::kShift << 16);
@@ -150,6 +154,10 @@ QString Settings::validate() const {
         return "Volumes invalides.";
     return {};
 }
+bool Settings::appAudioMissing() const {
+    return audio == "process" && audioTarget.isEmpty() && (target.isEmpty() || mode == "display");
+}
+
 const QStringList &Settings::appKeys() {
     static const QStringList k{"clips",       "temporary",  "closeToTray", "autoCapture", "startMinimized",
                                "gameOverlay", "autoUpdate", "alwaysReplay", "onboarded",  "profiles",
@@ -189,6 +197,9 @@ void Settings::repair() {
         codec = d.codec;
     if (!QStringList{"disabled", "system", "process"}.contains(audio))
         audio = d.audio;
+    // An app-only sound with no app chosen cannot run: fall back to the system sound instead of resetting everything.
+    if (appAudioMissing())
+        audio = "system";
     if (!hotkey::valid(saveKey) || hotkey::mods(saveKey) & hotkey::kShift)
         saveKey = d.saveKey;
     for (int *key : {&markerKey, &micKey})
