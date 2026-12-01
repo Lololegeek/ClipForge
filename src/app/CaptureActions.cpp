@@ -1,6 +1,7 @@
 #include "Controller.h"
 #include "Overlay.h"
 #include "platform/WindowCatalog.h"
+#include "settings/Recommendation.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
@@ -12,12 +13,14 @@
 #include <QJsonDocument>
 #include <QMenu>
 #include <QPainter>
+#include <QGuiApplication>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QScreen>
 #include <QStorageInfo>
 #include <QSystemTrayIcon>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 #include <windows.h>
@@ -278,6 +281,38 @@ bool Controller::apply(QVariantMap v) {
         QTimer::singleShot(150, this, &Controller::start);
     return true;
 }
+namespace {
+Hardware readHardware(const QVariantList &encoders) {
+    Hardware hw;
+    for (const auto &e : encoders)
+        hw.encoderIds << e.toMap()["id"].toString();
+    hw.threads = QThread::idealThreadCount();
+    MEMORYSTATUSEX memory{};
+    memory.dwLength = sizeof(memory);
+    if (GlobalMemoryStatusEx(&memory))
+        hw.ramMB = int(memory.ullTotalPhys / (1024ULL * 1024ULL));
+    if (const QScreen *screen = QGuiApplication::primaryScreen()) {
+        const QSize px = screen->size() * screen->devicePixelRatio();
+        hw.screenWidth = px.width();
+        hw.screenHeight = px.height();
+    }
+    return hw;
+}
+} // namespace
+
+QVariantMap Controller::recommendedConfig() const {
+    const Recommendation r = recommend(stored(), readHardware(encoders_));
+    return {{"preset", r.preset},
+            {"reason", r.reason},
+            {"hardwareEncoder", r.hardwareEncoder},
+            {"settings", r.settings.json().toVariantMap()}};
+}
+
+bool Controller::applyRecommended() {
+    const Recommendation r = recommend(stored(), readHardware(encoders_));
+    return apply(r.settings.json().toVariantMap());
+}
+
 bool Controller::allowClose() const {
     return quitting_ || !settings_.closeToTray;
 }

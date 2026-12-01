@@ -19,7 +19,7 @@ set_target_properties(obs PROPERTIES IMPORTED_IMPLIB "${OBS_ROOT}/obs.lib" IMPOR
 add_compile_options(/utf-8 /W4 /permissive-)
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 add_library(clipforge_core STATIC
- src/settings/Settings.cpp src/settings/Settings.h
+ src/settings/Settings.cpp src/settings/Settings.h src/settings/Recommendation.cpp src/settings/Recommendation.h
  src/capture/ObsEngine.cpp src/capture/ObsEngine.h
  src/capture/sources/ObsSources.cpp src/capture/replay/ObsReplay.cpp src/capture/obs/ObsLifecycle.cpp
  src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h

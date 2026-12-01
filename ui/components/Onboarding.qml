@@ -12,11 +12,21 @@ Rectangle {
 
     property int step: 0
     readonly property var cfg: appController.config
+    // This PC's suggestion. The encoders are only known once the engine is ready, so it is refreshed on every change.
+    property var rec: appController.recommendedConfig()
+    Connections {
+        target: appController
+        function onChanged() {
+            root.rec = appController.recommendedConfig()
+        }
+    }
 
     // ----- choices (initialised from the current configuration) -----
     property int modeIndex: Math.max(0, ["display", "window", "game"].indexOf(cfg.mode))
     property string targetValue: cfg.target || ""
     property int qualityIndex: {
+        if (!cfg.onboarded)
+            return rec.preset;
         for (var i = 0; i < presets.length; ++i)
             if (presets[i].w === cfg.width && presets[i].h === cfg.height && presets[i].fps === cfg.fps && presets[i].bitrate === cfg.bitrate)
                 return i;
@@ -551,11 +561,19 @@ Rectangle {
                         delegate: Choice {
                             required property var modelData
                             required property int index
-                            title: modelData.name
+                            title: index === root.rec.preset ? modelData.name + "  ·  recommandé pour ce PC" : modelData.name
                             detail: modelData.detail
                             selected: root.qualityIndex === index
                             onPicked: root.qualityIndex = index
                         }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        text: root.rec.reason
+                        wrapMode: Text.WordWrap
+                        color: Theme.secondary
+                        font.pixelSize: 13
                     }
                     RowLayout {
                         Layout.fillWidth: true

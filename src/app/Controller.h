@@ -176,6 +176,10 @@ class Controller : public QObject {
     Q_INVOKABLE void addMarker();
     void toggleRecording(); // self-test only
     Q_INVOKABLE bool apply(QVariantMap settings);
+    // Capture values suited to this PC: {preset (0 Léger, 1 Équilibré, 2 Maximum), reason, settings}. Saves nothing.
+    Q_INVOKABLE QVariantMap recommendedConfig() const;
+    // Saves and applies the recommended capture values; folders, hotkeys and audio choices are kept.
+    Q_INVOKABLE bool applyRecommended();
     // Shortcut helpers for the QML key editor: a code is (modifiers << 16) | virtual-key.
     Q_INVOKABLE QString keyName(int code) const {
         return hotkey::name(code);
