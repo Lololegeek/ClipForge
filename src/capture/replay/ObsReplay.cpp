@@ -10,6 +10,12 @@
 #include <psapi.h>
 #include <windows.h>
 namespace cf {
+namespace {
+// Right after the replay starts, the encoder outputs black frames until the capture delivers its first image
+// (issue #1: the first clip of a session came out black when it was saved straight away).
+constexpr qint64 kReplayWarmupMs = 3000;
+} // namespace
+
 bool ObsEngine::fallbackToSoftware() {
     if (stopping_ || !video_ || QString::fromUtf8(obs_encoder_get_id(video_)) == "obs_x264")
         return false;
@@ -135,6 +141,7 @@ bool ObsEngine::createOutputs(const QString &id) {
         ++replayGeneration_;
         return false;
     }
+    replayUp_.start();
     encoderName_ = QString::fromUtf8(obs_encoder_get_display_name(b.constData()));
     return true;
 }
@@ -162,12 +169,22 @@ void ObsEngine::saveReplay() {
         return;
     }
     ++queuedSaves_;
-    if (!saving_)
+    // While the capture warms up, the pending request is already being timed: do not start a second one.
+    if (!saving_ && !warmupPending_)
         requestSave();
 }
 void ObsEngine::requestSave() {
+    warmupPending_ = false;
     if (!replay_ || queuedSaves_ == 0 || stopping_)
         return;
+    if (replayUp_.isValid()) {
+        const qint64 left = kReplayWarmupMs - replayUp_.elapsed();
+        if (left > 0) {
+            warmupPending_ = true;
+            QTimer::singleShot(int(left), this, &ObsEngine::requestSave);
+            return;
+        }
+    }
     --queuedSaves_;
     auto naming = obs_data_create();
     auto format =

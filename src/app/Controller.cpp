@@ -1,6 +1,7 @@
 #include "Controller.h"
 #include "Overlay.h"
 #include "platform/WindowCatalog.h"
+#include "settings/Recommendation.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>

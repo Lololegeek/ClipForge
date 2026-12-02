@@ -2,6 +2,7 @@
 #include "export/MediaJobs.h"
 #include "library/ClipModel.h"
 #include "hotkeys/GlobalHotkeys.h"
+#include "settings/Recommendation.h"
 #include "settings/Settings.h"
 #include <QFile>
 #include <QJsonDocument>
@@ -74,6 +75,48 @@ class CoreTests : public QObject {
         legacy.repair();
         QCOMPARE(legacy.audio, QString("system"));      // only that field falls back
         QCOMPARE(legacy.replaySeconds, 120);
+    }
+    void recommendedConfig() {
+        using namespace cf;
+        const Settings base = Settings::defaults();
+        Hardware weak;                                      // no graphics encoder: software x264 at 720p30
+        auto r = recommend(base, weak);
+        QCOMPARE(r.preset, 0);
+        QCOMPARE(r.settings.encoder, QString("obs_x264"));
+        QCOMPARE(r.settings.width, 1280);
+        QCOMPARE(r.settings.fps, 30);
+        QVERIFY(!r.hardwareEncoder);
+
+        Hardware amd;                                       // AMD card on a 1080p screen: balanced preset
+        amd.encoderIds = {"h264_texture_amf", "h265_texture_amf"};
+        r = recommend(base, amd);
+        QCOMPARE(r.preset, 1);
+        QCOMPARE(r.settings.width, 1920);
+        QCOMPARE(r.settings.bitrate, 16000);
+        QCOMPARE(r.settings.encoder, QString("auto"));
+        QVERIFY(r.settings.validate().isEmpty());
+
+        Hardware strong = amd;                              // 1440p screen, 12 threads, 32 GB: maximum
+        strong.screenHeight = 1440;
+        strong.threads = 12;
+        strong.ramMB = 32768;
+        r = recommend(base, strong);
+        QCOMPARE(r.preset, 2);
+        QCOMPARE(r.settings.height, 1440);
+        QVERIFY(r.settings.validate().isEmpty());
+
+        Settings mine = base;                               // the user's own choices survive the recommendation
+        mine.clips = base.clips;
+        mine.saveKey = Settings::defaults().saveKey;
+        mine.replaySeconds = 120;
+        r = recommend(mine, strong);
+        QCOMPARE(r.settings.clips, base.clips);
+        QCOMPARE(r.settings.replaySeconds, 120);
+        QVERIFY(r.settings.memoryMB >= 256 && r.settings.memoryMB <= 2048);
+
+        QVERIFY(hasHardwareEncoder({"obs_nvenc_h264_tex"}));
+        QVERIFY(hasHardwareEncoder({"obs_qsv11_v2"}));
+        QVERIFY(!hasHardwareEncoder({"obs_x264"}));
     }
     void nativeResolution() {
         cf::Settings s = cf::Settings::defaults();
