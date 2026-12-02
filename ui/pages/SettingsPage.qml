@@ -17,6 +17,13 @@ ColumnLayout {
             rows.unshift({ mode: "game", name: "Jeu en plein écran (détection automatique)", value: "" })
         return rows
     }
+    // Applications that can have their own sound recorded. The captured window is the default answer, when there is one.
+    function audioAppRows() {
+        var rows = appController.targets.filter(function (t) { return t.mode === "window" })
+        if (mode.currentIndex !== 0)
+            rows.unshift({ mode: "window", name: "Même que la fenêtre ou le jeu capturé", value: "" })
+        return rows
+    }
     function restoreTarget() {
         for (var i = 0; i < target.count; ++i)
             if (target.model[i].value === settings.chosenTarget) {
@@ -52,6 +59,7 @@ ColumnLayout {
         draft.codec = ["h264", "hevc", "av1"][codec.currentIndex];
         draft.encoder = encoder.currentIndex > 0 ? encoder.model[encoder.currentIndex].id : "auto";
         draft.audio = ["disabled", "system", "process"][audio.currentIndex];
+        draft.audioTarget = audioApp.currentIndex >= 0 && audioApp.model[audioApp.currentIndex] ? audioApp.model[audioApp.currentIndex].value : "";
         draft.microphone = microphone.currentIndex > 0 ? microphone.model[microphone.currentIndex].value : "disabled";
         draft.systemVolume = systemVolume.value;
         draft.micVolume = micVolume.value;
@@ -341,9 +349,30 @@ ColumnLayout {
                     model: [
                         { name: "Aucun", id: "disabled", available: true },
                         { name: "Système entier", id: "system", available: true },
-                        { name: "Application sélectionnée seulement", id: "process", available: mode.currentIndex !== 0 && !(mode.currentIndex === 2 && target.currentIndex === 0) }
+                        { name: "Application sélectionnée seulement", id: "process", available: true }
                     ]
                     currentIndex: ["disabled", "system", "process"].indexOf(settings.draft.audio)
+                }
+                Label {
+                    text: "Application dont enregistrer le son"
+                    visible: audio.currentIndex === 2
+                }
+                CCombo {
+                    id: audioApp
+                    Layout.fillWidth: true
+                    visible: audio.currentIndex === 2
+                    textRole: "name"
+                    model: settings.audioAppRows()
+                    function restoreAudioApp() {
+                        for (var i = 0; i < model.length; i++)
+                            if (model[i].value === settings.draft.audioTarget) {
+                                currentIndex = i
+                                return
+                            }
+                        currentIndex = model.length > 0 ? (mode.currentIndex !== 0 ? 0 : -1) : -1
+                    }
+                    onModelChanged: restoreAudioApp()
+                    Component.onCompleted: restoreAudioApp()
                 }
                 Label {
                     text: "Volume du son"

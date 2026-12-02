@@ -7,6 +7,8 @@ struct Settings {
     QString clips, temporary, mode = "display", target, codec = "h264", encoder = "auto", audio = "system",
                               microphone = "disabled";
     int width = 1920, height = 1080, fps = 60, replaySeconds = 60, bitrate = 16000, memoryMB = 512;
+    // Window selector of the application whose sound is recorded when audio == "process". Empty = the captured window.
+    QString audioTarget;
     int saveKey = 0x77;
     // Optional F-keys (0 = off). Shift+saveKey always keeps the whole buffer; saveKey keeps clipSeconds (0 = all).
     int markerKey = 0, micKey = 0, clipSeconds = 0;
@@ -28,6 +30,8 @@ struct Settings {
     bool native() const { return width == 0 && height == 0; }
     void repair(); // resets only the invalid fields to their defaults
     // Fields that are about the app, not the capture: a game profile never overrides them.
+    // Application sound is asked for but no application can provide it (a screen has no app; a game needs a target).
+    bool appAudioMissing() const;
     static const QStringList &appKeys();
     static Settings load(const QString &path);
     bool save(const QString &path, QString *error = nullptr) const;
