@@ -2,6 +2,7 @@
 #include "export/MediaJobs.h"
 #include "library/ClipModel.h"
 #include "hotkeys/GlobalHotkeys.h"
+#include "integrations/DiscordIpc.h"
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
 #include <QFile>
@@ -12,6 +13,34 @@
 class CoreTests : public QObject {
     Q_OBJECT
   private slots:
+    void discordPresence() {
+        namespace d = cf::discord;
+        QCOMPARE(d::details("Valorant"), QString("Clippe Valorant avec ClipForge"));
+        QCOMPARE(d::details("  "), QString("Clippe avec ClipForge"));
+        QVERIFY(d::details(QString(300, 'x')).size() <= 128);
+        const auto a = d::activity("Valorant", 1700000000);
+        QCOMPARE(a["timestamps"].toObject()["start"].toInteger(), 1700000000);
+        const auto button = a["buttons"].toArray().first().toObject();
+        QCOMPARE(button["url"].toString(), QString(d::kDownloadUrl));
+        QVERIFY(button["label"].toString().size() <= 32);
+        QVERIFY(!d::setActivity(1, {}, "1")["args"].toObject().contains("activity"));
+        // Two frames and half of a third: the half stays in the buffer.
+        QByteArray buffer = d::encode(d::Frame, {{"evt", "READY"}}) + d::encode(d::Ping, {{"n", 1}});
+        const QByteArray third = d::encode(d::Close, {{"code", 4000}});
+        buffer += third.left(5);
+        auto messages = d::decode(buffer);
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages[0].body["evt"].toString(), QString("READY"));
+        QCOMPARE(messages[1].op, quint32(d::Ping));
+        QCOMPARE(buffer.size(), 5);
+        buffer += third.mid(5);
+        messages = d::decode(buffer);
+        QCOMPARE(messages.size(), 1);
+        QCOMPARE(messages[0].body["code"].toInt(), 4000);
+        QVERIFY(buffer.isEmpty());
+        QVERIFY(cf::Settings::defaults().discordPresence);
+        QVERIFY(cf::Settings::appKeys().contains("discordPresence"));
+    }
     void settingsValidation() {
         auto s = cf::Settings::defaults();
         QVERIFY(s.validate().isEmpty());

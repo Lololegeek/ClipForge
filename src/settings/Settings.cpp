@@ -54,6 +54,7 @@ QJsonObject Settings::json() const {
     STR(fileTemplate);
     STR(discordWebhook);
     STR(discordAuto);
+    STR(discordPresence);
     STR(gameFolders);
     STR(profiles);
 #undef STR
@@ -97,6 +98,7 @@ Settings Settings::fromJson(const QJsonObject &o) {
     B(pushToTalk);
     B(saveSound);
     B(discordAuto);
+    B(discordPresence);
     B(closeToTray);
     B(autoCapture);
     B(startMinimized);
@@ -163,7 +165,7 @@ const QStringList &Settings::appKeys() {
                                "gameOverlay", "autoUpdate", "alwaysReplay", "onboarded",  "profiles",
                                "cleanupGB",   "cleanupDays", "saveKey",      "markerKey",  "micKey",
                                "pushToTalk",  "saveSound", "fileTemplate", "gameFolders", "discordWebhook",
-                               "discordAuto"};
+                               "discordAuto", "discordPresence"};
     return k;
 }
 Settings Settings::load(const QString &p) {

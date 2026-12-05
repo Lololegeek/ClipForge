@@ -1,5 +1,6 @@
 #include "Controller.h"
 #include "Overlay.h"
+#include "integrations/DiscordPresence.h"
 #include "platform/WindowCatalog.h"
 #include "settings/Recommendation.h"
 #include <QApplication>
@@ -205,6 +206,7 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         });
         detection_.setInterval(2500);
         connect(&detection_, &QTimer::timeout, this, &Controller::detect);
+        startPresence();
         detection_.start();
         // Watch folder: videos dropped into the clips folder by other tools appear without a restart.
         watchTimer_.setInterval(20000);

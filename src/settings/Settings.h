@@ -20,6 +20,7 @@ struct Settings {
     QString fileTemplate; // empty = keep OBS's own name; placeholders {jeu} {date} {heure}
     QString discordWebhook;
     bool discordAuto = false; // send every new clip to the webhook
+    bool discordPresence = true; // "Clippe <jeu> avec ClipForge" on the Discord profile
     bool gameFolders = false;
     QJsonObject profiles;
     static Settings defaults();
