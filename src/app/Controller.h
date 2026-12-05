@@ -13,10 +13,12 @@
 #include <QThread>
 #include <QTimer>
 #include <QVariantMap>
+#include <memory>
 class QSystemTrayIcon;
 namespace cf {
 void installCrashHandler(const QString &data);
 class Overlay;
+class DiscordPresence;
 class Controller : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString state READ state NOTIFY changed)
@@ -327,5 +329,12 @@ class Controller : public QObject {
     void micKey();
     void configureHotkeys();
     int cleanupLibrary();
+    // Discord rich presence (Presence.cpp): the game being played, refreshed on the detection timer.
+    std::unique_ptr<DiscordPresence> presence_;
+    QString presenceExe_;                   // last game seen in the foreground, kept while it runs
+    QHash<QString, QString> presenceTitles_; // lower-case exe -> game title, "" when it is not a game
+    void startPresence();
+    void updatePresence();
+    QString presenceGame();
 };
 } // namespace cf

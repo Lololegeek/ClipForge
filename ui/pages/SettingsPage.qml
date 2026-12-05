@@ -81,6 +81,7 @@ ColumnLayout {
         draft.gameFolders = gameFolders.checked;
         draft.discordWebhook = discordWebhook.text.trim();
         draft.discordAuto = discordAuto.checked;
+        draft.discordPresence = discordPresence.checked;
         draft.cleanupGB = Number(cleanupGB.text);
         draft.cleanupDays = Number(cleanupDays.text);
         appController.apply(draft);
@@ -619,6 +620,11 @@ ColumnLayout {
                 enabled: discordWebhook.text.trim().length > 0
                 text: "Envoyer automatiquement chaque nouveau clip sur Discord (compressé si trop lourd)"
                 checked: settings.draft.discordAuto
+            }
+            CCheck {
+                id: discordPresence
+                text: "Afficher le jeu que je clippe sur mon profil Discord (« Clippe Valorant avec ClipForge »)"
+                checked: settings.draft.discordPresence
             }
             CCheck {
                 id: gameFolders
