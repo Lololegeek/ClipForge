@@ -10,6 +10,20 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.1.0",
+    date: "6 décembre 2026",
+    summary: "Ton profil Discord affiche ce que tu clippes, et le son peut venir d’une autre application.",
+    changes: [
+      "Nouveau : ton profil Discord affiche « Clippe <jeu> avec ClipForge » pendant que tu clippes, avec un bouton pour télécharger ClipForge. Désactivable dans les réglages.",
+      "Nouveau : le son d’une application peut être enregistré même si tu filmes une autre fenêtre (par exemple Discord pendant qu’un jeu est capturé).",
+      "Nouveau : configuration recommandée selon ton PC (Léger, Équilibré ou Maximum), proposée à l’installation. Seuls les réglages de capture changent, tes dossiers et raccourcis restent les mêmes.",
+      "Correction : un clip sauvegardé juste après le lancement du replay n’est plus noir (issue n° 1).",
+      "Mises à jour plus sûres : une mise à jour sans somme de contrôle est refusée, et les fichiers remplacés sont sauvegardés et restaurés automatiquement en cas d’échec.",
+      "Un guide de contribution est ajouté pour celles et ceux qui veulent proposer des modifications.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.1.0",
+  },
+  {
     version: "1.0.1",
     date: "14 novembre 2026",
     summary: "Correction des clips entièrement noirs.",

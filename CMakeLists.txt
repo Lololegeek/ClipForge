@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.0.1 LANGUAGES CXX)
+project(ClipForge VERSION 1.1.0 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -38,7 +38,7 @@ set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the ric
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.0.1"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.1.0"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
