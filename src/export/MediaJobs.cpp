@@ -331,8 +331,18 @@ void MediaJobs::trimTail(QString path, double seconds) {
     const QString temp = f.absolutePath() + "/.clipforge-" + QUuid::createUuid().toString(QUuid::Id128) + ".mp4";
     auto p = new QProcess(this);
     auto done = [this, p, path, temp](bool ok) {
-        // The full replay stays untouched whenever the shortened copy cannot replace it.
-        const bool replaced = ok && QFileInfo(temp).size() > 0 && QFile::remove(path) && QFile::rename(temp, path);
+        // The full replay stays untouched whenever the shortened copy cannot replace it. It is set aside
+        // rather than deleted first: if the copy cannot take its name (file locked by an antivirus or the
+        // indexer), the original comes back instead of both being lost.
+        const QString backup = temp + ".orig";
+        bool replaced = false;
+        if (ok && QFileInfo(temp).size() > 0 && QFile::rename(path, backup)) {
+            replaced = QFile::rename(temp, path);
+            if (replaced)
+                QFile::remove(backup);
+            else
+                QFile::rename(backup, path);
+        }
         if (!replaced) {
             QFile::remove(temp);
             emit failure("Raccourcissement impossible : le clip complet est conservé.");
