@@ -24,7 +24,8 @@ ClipModel::ClipModel(QString path, QObject *p) : QAbstractListModel(p) {
            "TEXT,thumbnail TEXT,duration REAL,size INTEGER,created TEXT,game TEXT DEFAULT '',favorite "
            "INTEGER DEFAULT 0,tags TEXT DEFAULT '')");
     q.exec("CREATE INDEX IF NOT EXISTS clips_created ON clips(created DESC)");
-    // Schema versions live in PRAGMA user_version: 0 = 0.7 and earlier, 1 = marker positions (0.8).
+    // Schema versions live in PRAGMA user_version: 0 = 0.7 and earlier, 1 = marker positions (0.8),
+    // 2 = no NULL game (1.1.1).
     int version = 0;
     if (q.exec("PRAGMA user_version") && q.next())
         version = q.value(0).toInt();
@@ -32,6 +33,12 @@ ClipModel::ClipModel(QString path, QObject *p) : QAbstractListModel(p) {
         // A database already carrying the column (made before versioning) fails this harmlessly.
         q.exec("ALTER TABLE clips ADD COLUMN markers TEXT DEFAULT ''");
         q.exec("PRAGMA user_version=1");
+    }
+    if (version < 2) {
+        // Clips saved with no detected game used to be stored as NULL, which the "Sans jeu" filter (game='')
+        // never matched: the list showed a count but no clip.
+        q.exec("UPDATE clips SET game='' WHERE game IS NULL");
+        q.exec("PRAGMA user_version=2");
     }
     reload();
 }
@@ -219,7 +226,8 @@ QVariantMap ClipModel::get(int i) const {
 void ClipModel::upsert(const QVariantMap &m) {
     QSqlQuery q(db_);
     q.prepare("INSERT INTO clips(path,name,duration,size,created,game,markers) "
-              "VALUES(:path,:name,:duration,:size,:created,:game,:markers) ON CONFLICT(path) DO UPDATE SET "
+              "VALUES(:path,:name,:duration,:size,:created,COALESCE(:game,''),:markers) "
+              "ON CONFLICT(path) DO UPDATE SET "
               "duration=excluded.duration,size=excluded.size,"
               "markers=CASE WHEN excluded.markers<>'' THEN excluded.markers ELSE markers END");
     for (auto key : QStringList{"path", "name", "duration", "size", "created", "game"})
