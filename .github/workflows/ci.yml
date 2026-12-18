@@ -1,0 +1,73 @@
+name: CI
+
+# Compile et teste chaque pull request avant fusion (voir CONTRIBUTING.md, section 6).
+on:
+  pull_request:
+    paths-ignore: ["site/**", "**.md", ".github/workflows/site*.yml"]
+  push:
+    branches: [main]
+    paths-ignore: ["site/**", "**.md", ".github/workflows/site*.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build et tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ hashFiles('scripts/bootstrap.ps1') }}
+      - name: Install FFmpeg
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials.zip'
+          $checksumFile = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials.zip.sha256'
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $archive
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256' -OutFile $checksumFile
+          $expected = (Get-Content $checksumFile -Raw).Trim().Split(' ')[0].ToLowerInvariant()
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'FFmpeg archive SHA256 mismatch.' }
+          $extract = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Expand-Archive $archive $extract -Force
+          $ffmpegDir = (Get-ChildItem $extract -Filter ffmpeg.exe -Recurse | Select-Object -First 1).DirectoryName
+          if (!(Test-Path (Join-Path $ffmpegDir 'ffprobe.exe'))) { throw 'ffprobe.exe missing from FFmpeg package.' }
+          Add-Content $env:GITHUB_PATH $ffmpegDir
+      - name: Bootstrap
+        run: ./scripts/bootstrap.ps1
+      - name: Build
+        run: ./scripts/build.ps1
+      - name: Package (sans ZIP ni installateur)
+        run: ./scripts/package.ps1 -SkipZip
+      - name: Unit tests
+        run: ./scripts/test.ps1
+      - name: Unit test results
+        if: always()
+        run: if (Test-Path artifacts/unit.txt) { Get-Content artifacts/unit.txt }
+      - name: Software fallback integration tests
+        run: |
+          $package = (Resolve-Path dist/ClipForge).Path
+          $qt = (Resolve-Path .deps/Qt/6.8.3/msvc2022_64/bin).Path
+          $obs = (Resolve-Path "$package/obs/bin/64bit").Path
+          $env:CLIPFORGE_TEST_PACKAGE = $package
+          $env:PATH = "$package;$qt;$obs;$env:PATH"
+          ./build/fallback_tests.exe
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: artifacts/
+          if-no-files-found: ignore
