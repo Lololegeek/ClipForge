@@ -5,6 +5,7 @@
 #include "integrations/DiscordIpc.h"
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
+#include "export/SlideshowExport.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,27 @@
 class CoreTests : public QObject {
     Q_OBJECT
   private slots:
+    void slideshowStopsWhenToolsAreMissing() {
+        // No ffprobe/ffmpeg anywhere: the export must end with an error, not stay busy forever.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString clip = dir.filePath("clip.mp4");
+        QFile f(clip);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("x");
+        f.close();
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", "");
+        cf::SlideshowExport slideshow(dir.filePath("missing-tools"));
+        QSignalSpy finished(&slideshow, &cf::SlideshowExport::finished);
+        QVariantMap m{{"path", clip}, {"duration", 2.0}, {"game", "Test"}};
+        const bool started = slideshow.start({m}, QImage(), dir.filePath("out.mp4"));
+        qputenv("PATH", path);
+        QVERIFY(started);
+        QVERIFY(finished.wait(5000));
+        QCOMPARE(finished.first().at(1).toBool(), false);
+        QVERIFY(!slideshow.busy());
+    }
     void discordPresence() {
         namespace d = cf::discord;
         QCOMPARE(d::details("Valorant"), QString("Clippe Valorant avec ClipForge"));
