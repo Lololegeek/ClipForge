@@ -53,6 +53,9 @@ jobs:
         run: ./scripts/package.ps1 -SkipZip
       - name: Unit tests
         run: ./scripts/test.ps1
+      - name: Unit test results
+        if: always()
+        run: if (Test-Path artifacts/unit.txt) { Get-Content artifacts/unit.txt }
       - name: Software fallback integration tests
         run: |
           $package = (Resolve-Path dist/ClipForge).Path
