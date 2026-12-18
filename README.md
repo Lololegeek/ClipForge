@@ -104,7 +104,8 @@ Fermer la fenêtre laisse la capture tourner dans la barre des tâches. Pour qui
 Installe Visual Studio avec MSVC x64 et un Windows SDK, CMake, Ninja, Python (téléchargement des dépendances uniquement), 7-Zip et FFmpeg/FFprobe. Dans PowerShell 7 :
 
 ```powershell
-cd 'D:\Code 2\LoloClips'
+git clone https://github.com/Lololegeek/ClipForge.git
+cd ClipForge
 ./scripts/bootstrap.ps1
 ./scripts/build.ps1
 ./scripts/package.ps1
@@ -112,6 +113,8 @@ cd 'D:\Code 2\LoloClips'
 ```
 
 Les dépendances sont isolées dans `.deps`. Python n'est jamais utilisé par l'application elle-même.
+
+Chaque pull request est compilée et testée sur Windows par la CI (`.github/workflows/ci.yml`), avec les mêmes scripts.
 
 ## 📚 Documentation
 
