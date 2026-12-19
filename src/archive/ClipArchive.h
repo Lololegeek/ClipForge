@@ -27,7 +27,9 @@ namespace cf::archive {
 //   44 4  payload kind, FourCC "MKV "
 //   48 12 reserved, zero
 //   60 4  CRC-32 (IEEE) of bytes 0 to 59
-inline constexpr char kMagic[8] = {char(0x89), 'C', 'F', 'C', 'L', 'I', 'P', char(0x1A)};
+inline constexpr char kMagic[] = "\x89"
+                                 "CFCLIP"
+                                 "\x1A"; // 8 bytes + the terminating zero, which is not written
 inline constexpr quint16 kVersion = 1;
 inline constexpr int kHeaderSize = 64;
 inline constexpr quint32 kFlagPayloadHash = 1;
