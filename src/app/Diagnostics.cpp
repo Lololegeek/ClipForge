@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScreen>
@@ -93,7 +94,9 @@ void Controller::createDiagnosticReport() {
     const QString data = data_;
     const QString version = QString(CF_VERSION_LABEL);
     notify("Création du rapport de diagnostic…");
-    std::thread([this, zip, data, version, stamp] {
+    // The app can quit while the report is being built: never touch a dead Controller.
+    QPointer<Controller> self(this);
+    std::thread([self, zip, data, version, stamp] {
         const QString stage = data + "/diag-" + stamp;
         QDir().mkpath(stage);
         copyScrubbed(data + "/clipforge.log", stage + "/clipforge.log");
@@ -128,12 +131,17 @@ void Controller::createDiagnosticReport() {
         run("tar", {"-a", "-c", "-f", QDir::toNativeSeparators(zip), "-C", QDir::toNativeSeparators(stage), "."}, 60000);
         QDir(stage).removeRecursively();
         const bool ok = QFile::exists(zip);
-        QMetaObject::invokeMethod(this, [this, zip, ok] {
+        QCoreApplication *app = QCoreApplication::instance();
+        if (!app)
+            return;
+        QMetaObject::invokeMethod(app, [self, zip, ok] {
+            if (!self)
+                return;
             if (ok) {
-                notify("Rapport créé : aucun mot de passe ni lien Discord n'y figure.");
-                reveal(zip);
+                self->notify("Rapport créé : aucun mot de passe ni lien Discord n'y figure.");
+                self->reveal(zip);
             } else {
-                notify("Impossible de créer le rapport.", true);
+                self->notify("Impossible de créer le rapport.", true);
             }
         });
     }).detach();
