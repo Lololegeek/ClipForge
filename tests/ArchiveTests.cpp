@@ -1,10 +1,15 @@
 #include "archive/ClipArchive.h"
+#include "archive/Packer.h"
 #include "archive/Packing.h"
 #include "editor/EditProject.h"
+#include "export/ClipPacker.h"
 #include "export/MediaJobs.h"
+#include "library/ClipModel.h"
+#include "settings/Settings.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QProcess>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -32,6 +37,48 @@ class ArchiveTests : public QObject {
         f.getChar(&c);
         f.seek(at);
         f.putChar(char(c ^ 0x40));
+    }
+
+    // A short replay-like clip: H.264 in constant bitrate (with filler data, as OBS writes it) + AAC.
+    QString replay(const QString &name, const QString &ffmpeg) {
+        const QString path = dir_.filePath(name);
+        QProcess::execute(ffmpeg, {"-v",
+                                   "error",
+                                   "-y",
+                                   "-f",
+                                   "lavfi",
+                                   "-i",
+                                   "testsrc2=s=320x180:r=30:d=3",
+                                   "-f",
+                                   "lavfi",
+                                   "-i",
+                                   "sine=d=3",
+                                   "-c:v",
+                                   "libx264",
+                                   "-b:v",
+                                   "2M",
+                                   "-minrate",
+                                   "2M",
+                                   "-maxrate",
+                                   "2M",
+                                   "-bufsize",
+                                   "2M",
+                                   "-x264-params",
+                                   "nal-hrd=cbr",
+                                   "-c:a",
+                                   "aac",
+                                   "-shortest",
+                                   path});
+        return path;
+    }
+    static double probedDuration(const QString &ffprobe, const QString &path) {
+        QStringList in = inputArguments(path);
+        in.removeAll("-i");
+        QProcess p;
+        p.start(ffprobe,
+                QStringList{"-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"} + in);
+        p.waitForFinished(30000);
+        return p.readAllStandardOutput().trimmed().toDouble();
     }
 
   private slots:
@@ -143,8 +190,9 @@ class ArchiveTests : public QObject {
         QVERIFY(isHardwareEncoder("hevc_amf") && !isHardwareEncoder("libsvtav1"));
         QCOMPARE(usableCandidates("av1", QStringList{"libsvtav1", "av1_nvenc", "libx264"}),
                  (QStringList{"av1_nvenc", "libsvtav1"}));
-        QVERIFY(
-            encoderTestArguments("av1_amf").join(' ').contains("-c:v av1_amf -pix_fmt yuv420p -f null -"));
+        const auto test = encoderTestArguments("av1_amf", "C:/Clips/a.mp4").join(' ');
+        QVERIFY(test.contains("-i C:/Clips/a.mp4 -map 0:v:0 -frames:v 5 -an -c:v av1_amf"));
+        QVERIFY(!test.contains("lavfi")); // ClipForge's own FFmpeg has no libavdevice
     }
     void packAndExportArguments() {
         PackOptions o;
@@ -216,6 +264,106 @@ class ArchiveTests : public QObject {
         probe.start(ffprobe, {"-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", cut});
         probe.waitForFinished(30000);
         QVERIFY(qAbs(probe.readAllStandardOutput().trimmed().toDouble() - 1.3) < 0.1);
+    }
+    void highCompressionSetting() {
+        cf::Settings s = cf::Settings::defaults();
+        QVERIFY(!s.highCompression); // off unless the user turns it on
+        s.highCompression = true;
+        QVERIFY(cf::Settings::fromJson(s.json()).highCompression);
+        QVERIFY(cf::Settings::appKeys().contains("highCompression")); // a game profile never overrides it
+    }
+    void libraryMovesToArchive() {
+        QTemporaryDir d;
+        {
+            cf::ClipModel model(d.filePath("library.sqlite"));
+            QVERIFY(model.isOpen());
+            model.upsert({{"path", "C:/Clips/a.mp4"},
+                          {"name", "a"},
+                          {"duration", 60.0},
+                          {"size", 120000000},
+                          {"created", "2026-12-19T10:00:00"},
+                          {"game", "Valorant"},
+                          {"markers", "[12.5]"}});
+            const int id = model.get(0)["id"].toInt();
+            QVERIFY(model.favorite(id, true));
+            QVERIFY(model.moveFile("C:/Clips/a.mp4", "C:/Clips/a.cfclip", 25000000));
+            QVERIFY(!model.moveFile("C:/Clips/missing.mp4", "C:/Clips/x.cfclip", 1));
+            const auto row = model.get(0);
+            QCOMPARE(row["path"].toString(), QString("C:/Clips/a.cfclip"));
+            QCOMPARE(row["size"].toLongLong(), 25000000LL);
+            QCOMPARE(row["id"].toInt(), id);
+        }
+        cf::ClipModel again(d.filePath("library.sqlite")); // persisted, with its favourite and markers
+        QCOMPARE(again.count(), 1);
+        QCOMPARE(again.get(0)["path"].toString(), QString("C:/Clips/a.cfclip"));
+        QVERIFY(again.get(0)["favorite"].toBool());
+        QCOMPARE(again.get(0)["markers"].toString(), QString("[12.5]"));
+    }
+    // The app's own path: a saved replay becomes a .cfclip (copied, or AV1), then goes back to MP4.
+    void packReplay() {
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        const QString ffprobe = QStandardPaths::findExecutable("ffprobe");
+        if (ffmpeg.isEmpty() || ffprobe.isEmpty())
+            QSKIP("FFmpeg absent");
+        const QString source = replay("copy.mp4", ffmpeg);
+        PackRequest r;
+        r.source = source;
+        r.destination = dir_.filePath("copy.cfclip");
+        r.game = "Valorant";
+        r.ffmpeg = ffmpeg;
+        r.ffprobe = ffprobe;
+        r.tempDir = dir_.filePath("packing");
+        auto result = packClip(r);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QCOMPARE(result.encoder, QString("copy"));
+        QVERIFY(result.after < result.before); // same pictures, minus the CBR filler
+        QVERIFY(QFile::exists(source));        // removing the original is the app's job, after this check
+        QVERIFY(verify(r.destination));
+        QCOMPARE(read(r.destination)->metadata["game"].toString(), QString("Valorant"));
+        QVERIFY(qAbs(probedDuration(ffprobe, r.destination) - 3.0) < 0.1);
+        QVERIFY(QDir(r.tempDir).entryList(QDir::Files | QDir::Hidden).isEmpty()); // no leftover .mkv
+        QVERIFY(!packClip(r).ok);                                                 // never overwrites
+
+        // High compression: AV1 when an encoder works here, otherwise a copy with a note for the user.
+        r.source = replay("av1.mp4", ffmpeg);
+        r.destination = dir_.filePath("av1.cfclip");
+        r.highCompression = true;
+        r.av1Encoder = findAv1Encoder(ffmpeg, r.source);
+        r.threads = 2;
+        result = packClip(r);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        if (r.av1Encoder.isEmpty()) {
+            QCOMPARE(result.encoder, QString("copy"));
+            QVERIFY(!result.note.isEmpty());
+        } else {
+            QCOMPARE(result.encoder, r.av1Encoder);
+            QVERIFY(result.note.isEmpty());
+        }
+        QVERIFY(qAbs(probedDuration(ffprobe, r.destination) - 3.0) < 0.1);
+
+        const QString mp4 = dir_.filePath("shared.mp4");
+        QString error;
+        QVERIFY2(exportMp4(ffmpeg, r.destination, mp4, &error), qPrintable(error));
+        QVERIFY(qAbs(probedDuration(ffprobe, mp4) - 3.0) < 0.1);
+        QVERIFY(!exportMp4(ffmpeg, r.destination, mp4)); // never overwrites
+    }
+    void packerQueue() {
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty() || QStandardPaths::findExecutable("ffprobe").isEmpty())
+            QSKIP("FFmpeg absent");
+        const QString source = replay("queued.mp4", ffmpeg);
+        cf::ClipPacker packer({}, dir_.filePath("queue-temp"));
+        QSignalSpy packed(&packer, &cf::ClipPacker::packed);
+        QSignalSpy failed(&packer, &cf::ClipPacker::packFailed);
+        packer.pack(source, "Fortnite", false);
+        QVERIFY(packer.busyWith(source));
+        QTRY_COMPARE_WITH_TIMEOUT(packed.count() + failed.count(), 1, 60000);
+        QCOMPARE(failed.count(), 0);
+        QCOMPARE(packed[0][1].toString(), dir_.filePath("queued.cfclip"));
+        QVERIFY(!packer.busyWith(source));
+        QSignalSpy exported(&packer, &cf::ClipPacker::exported);
+        packer.exportMp4(dir_.filePath("queued.cfclip"), dir_.filePath("queued-share.mp4"));
+        QTRY_COMPARE_WITH_TIMEOUT(exported.count(), 1, 60000);
     }
 };
 QTEST_GUILESS_MAIN(ArchiveTests)

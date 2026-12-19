@@ -56,6 +56,7 @@ QJsonObject Settings::json() const {
     STR(discordAuto);
     STR(discordPresence);
     STR(gameFolders);
+    STR(highCompression);
     STR(profiles);
 #undef STR
     return o;
@@ -108,6 +109,7 @@ Settings Settings::fromJson(const QJsonObject &o) {
     B(alwaysReplay);
     B(onboarded);
     B(gameFolders);
+    B(highCompression);
     if (o.contains("profiles"))
         s.profiles = o["profiles"].toObject();
     if (o["systemVolume"].isDouble())
@@ -161,11 +163,11 @@ bool Settings::appAudioMissing() const {
 }
 
 const QStringList &Settings::appKeys() {
-    static const QStringList k{"clips",       "temporary",  "closeToTray", "autoCapture", "startMinimized",
-                               "gameOverlay", "autoUpdate", "alwaysReplay", "onboarded",  "profiles",
-                               "cleanupGB",   "cleanupDays", "saveKey",      "markerKey",  "micKey",
-                               "pushToTalk",  "saveSound", "fileTemplate", "gameFolders", "discordWebhook",
-                               "discordAuto", "discordPresence"};
+    static const QStringList k{
+        "clips",       "temporary",      "closeToTray", "autoCapture",     "startMinimized", "gameOverlay",
+        "autoUpdate",  "alwaysReplay",   "onboarded",   "profiles",        "cleanupGB",      "cleanupDays",
+        "saveKey",     "markerKey",      "micKey",      "pushToTalk",      "saveSound",      "fileTemplate",
+        "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression"};
     return k;
 }
 Settings Settings::load(const QString &p) {

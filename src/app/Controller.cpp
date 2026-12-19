@@ -34,7 +34,8 @@ ULONG CALLBACK powerCallback(PVOID context, ULONG type, PVOID) {
 
 Controller::Controller(QString runtime, QString data, QString tools, bool test)
     : data_(data), settings_(Settings::load(data + "/settings.json")), library_(data + "/library.sqlite"),
-      jobs_(tools, data + "/thumbnails"), slideshow_(tools), updater_(data), engine_(new ObsEngine(runtime, data + "/obs")), test_(test) {
+      jobs_(tools, data + "/thumbnails"), slideshow_(tools), packer_(tools, data + "/packing"),
+      updater_(data), engine_(new ObsEngine(runtime, data + "/obs")), test_(test) {
     qRegisterMetaType<Settings>();
     if (test_) {
         settings_.clips = data_ + "/clips";
@@ -140,6 +141,7 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         emit changed();
     });
     connect(&jobs_, &MediaJobs::imported, this, &Controller::clipImported);
+    connectPacker();
     connect(&jobs_, &MediaJobs::shrunk, this, [this](QString source, QString copy, bool ok) {
         if (ok)
             uploadToDiscord(copy, source, true, true);

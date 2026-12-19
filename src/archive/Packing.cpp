@@ -1,4 +1,5 @@
 #include "archive/Packing.h"
+#include "archive/ClipArchive.h"
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -37,10 +38,11 @@ QStringList usableCandidates(const QString &codec, const QStringList &available)
     return names;
 }
 
-QStringList encoderTestArguments(const QString &encoder) {
-    // 1080p: some hardware encoders refuse tiny frames, which would reject a working encoder.
-    QStringList a{"-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=c=gray:s=1920x1080:r=60:d=0.1"};
-    a << "-c:v" << encoder << "-pix_fmt" << "yuv420p" << "-f" << "null" << "-";
+QStringList encoderTestArguments(const QString &encoder, const QString &sample) {
+    QStringList a{"-v", "error", "-nostdin"};
+    a << inputArguments(sample);
+    a << "-map" << "0:v:0" << "-frames:v" << "5" << "-an" << "-c:v" << encoder << "-pix_fmt" << "yuv420p"
+      << "-f" << "null" << "-";
     return a;
 }
 
@@ -69,12 +71,17 @@ QStringList packArguments(const QStringList &input, const QString &destination, 
     a << "-map" << "0:v:0" << "-map" << "0:a?" << "-map_metadata" << "0" << "-c:v" << encoder;
     if (encoder == "libsvtav1") {
         a << "-crf" << qs << "-preset" << QString::number(o.preset >= 0 ? o.preset : 8);
+        if (o.threads > 0)
+            a << "-svtav1-params" << QString("lp=%1").arg(o.threads);
     } else if (encoder == "libaom-av1") {
         a << "-crf" << qs << "-b:v" << "0" << "-cpu-used" << QString::number(o.preset >= 0 ? o.preset : 6)
           << "-row-mt" << "1";
+        if (o.threads > 0)
+            a << "-threads" << QString::number(o.threads);
     } else if (encoder == "libx265") {
         a << "-crf" << qs << "-preset" << (o.preset >= 0 ? QString::number(o.preset) : QString("fast"))
-          << "-x265-params" << "log-level=error";
+          << "-x265-params"
+          << (o.threads > 0 ? QString("log-level=error:pools=%1").arg(o.threads) : "log-level=error");
     } else if (encoder.endsWith("_nvenc")) {
         a << "-rc" << "vbr" << "-cq" << qs << "-b:v" << "0" << "-preset" << "p6" << "-tune" << "hq";
     } else if (encoder.endsWith("_amf")) {

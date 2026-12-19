@@ -12,6 +12,7 @@ struct PackOptions {
     int audioKbps = 128;   // per audio track, Opus
     int keyframeSeconds = 5;
     double frameRate = 60; // of the source, for the keyframe interval
+    int threads = 0;       // software encoders: threads to use, 0 = all (leave some to a running game)
 };
 
 // Encoders tried for each codec, hardware first. Software encoders run at low priority in the background.
@@ -23,9 +24,10 @@ QStringList availableEncoders(const QString &ffmpegEncodersOutput);
 // the next candidate when the test fails.
 QString pickEncoder(const QString &codec, const QStringList &available);
 QStringList usableCandidates(const QString &codec, const QStringList &available);
-// Arguments after "ffmpeg": encodes a few frames of a generated 1080p picture to nothing. Exit code 0 means
-// the encoder really opens on this PC.
-QStringList encoderTestArguments(const QString &encoder);
+// Arguments after "ffmpeg": encodes the first frames of `sample` (a real clip, so the frame size is one the
+// encoder must accept) to nothing. Exit code 0 means the encoder really opens on this PC. No lavfi source:
+// the FFmpeg shipped with ClipForge is built without libavdevice.
+QStringList encoderTestArguments(const QString &encoder, const QString &sample);
 bool isHardwareEncoder(const QString &encoder);
 // Default constant-quality value per encoder. Software values come from docs/research/CFCLIP.md (same
 // SSIM as the original replay on the test scenes); hardware values are starting points to calibrate.

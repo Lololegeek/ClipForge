@@ -82,6 +82,7 @@ ColumnLayout {
         draft.discordWebhook = discordWebhook.text.trim();
         draft.discordAuto = discordAuto.checked;
         draft.discordPresence = discordPresence.checked;
+        draft.highCompression = highCompression.checked;
         draft.cleanupGB = Number(cleanupGB.text);
         draft.cleanupDays = Number(cleanupDays.text);
         appController.apply(draft);
@@ -630,6 +631,18 @@ ColumnLayout {
                 id: gameFolders
                 text: "Ranger les clips dans un sous-dossier par jeu"
                 checked: settings.draft.gameFolders
+            }
+            CCheck {
+                id: highCompression
+                text: "Compression haute (AV1) : clips environ 2 à 5 fois plus légers"
+                checked: settings.draft.highCompression
+            }
+            Text {
+                Layout.fillWidth: true
+                text: highCompression.checked ? "Chaque nouveau clip est réencodé en AV1 en arrière-plan, à basse priorité, puis rangé au format .cfclip de ClipForge. La qualité baisse un peu, et le processeur travaille quelques dizaines de secondes par clip quand ta carte graphique n'encode pas l'AV1. Pour partager : clic droit > Exporter en MP4." : "Les nouveaux clips sont rangés au format .cfclip de ClipForge, sans réencodage ni perte de qualité. Pour partager : clic droit > Exporter en MP4."
+                color: Theme.secondary
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
             }
             GridLayout {
                 columns: 2

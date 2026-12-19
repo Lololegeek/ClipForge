@@ -1,5 +1,6 @@
 #pragma once
 #include "capture/ObsEngine.h"
+#include "export/ClipPacker.h"
 #include "export/MediaJobs.h"
 #include "export/SlideshowExport.h"
 #include "hotkeys/GlobalHotkeys.h"
@@ -212,6 +213,10 @@ class Controller : public QObject {
     Q_INVOKABLE void copyPath(QString path);
     Q_INVOKABLE void copyFile(QString path);
     Q_INVOKABLE void sendToDiscord(QString path);
+    // File the players can open: a .cfclip's video is copied once to a cache .mkv; other clips are unchanged.
+    Q_INVOKABLE QString playable(QString path);
+    // Shareable H.264 MP4 next to the clip (for .cfclip files), made in the background.
+    Q_INVOKABLE void exportMp4(QString path);
     // Slideshow recap: image is the QImage of an ItemGrabResult. Files go to <clips>/Récaps.
     Q_INVOKABLE void saveRecapImage(QVariant image);
     Q_INVOKABLE void exportSlideshow(QVariantList clips, QVariant recapImage);
@@ -271,6 +276,14 @@ class Controller : public QObject {
     ClipModel library_;
     MediaJobs jobs_;
     SlideshowExport slideshow_;
+    ClipPacker packer_;            // new replays -> .cfclip (ClipArchiveActions.cpp)
+    QSet<QString> packQueue_;      // saved replays to turn into .cfclip once imported
+    QSet<QString> pendingRemoval_; // packed originals that Windows did not let us delete yet
+    void connectPacker();
+    void packWhenReady(const QString &path, const QString &game, int attempt = 0);
+    void clipPacked(const QString &source, const QString &archive, qint64 before, qint64 after,
+                    const QString &note);
+    void removeOriginal(const QString &path, int attempt);
     double slideshowProgress_ = 0;
     QString recapFolder();
     GlobalHotkeys hotkeys_;

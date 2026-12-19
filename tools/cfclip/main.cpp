@@ -121,7 +121,7 @@ int pack(const QCommandLineParser &cli, const QStringList &pos) {
                                                   : cf::archive::usableCandidates(o.codec, available);
     QString encoder;
     for (const auto &name : candidates)
-        if (available.contains(name) && run(ffmpeg, cf::archive::encoderTestArguments(name))) {
+        if (available.contains(name) && run(ffmpeg, cf::archive::encoderTestArguments(name, source))) {
             encoder = name;
             break;
         }

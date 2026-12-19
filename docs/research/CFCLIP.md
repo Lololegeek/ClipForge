@@ -1,6 +1,18 @@
 # R&D : un format de clip ClipForge plus léger (.cfclip)
 
-Statut : prototype, non branché sur l'interface. Rien ne change pour les clips existants.
+Statut : intégré à l'appli. Chaque nouveau replay est rangé en `.cfclip` ; le réglage **Compression haute (AV1)** le réencode en AV1. Les clips déjà enregistrés ne changent pas.
+
+## Dans l'appli
+
+- **Sauvegarde** : le replay est d'abord écrit en MP4 par OBS, comme avant (la capture ne change pas). Une fois importé dans la bibliothèque, il est rangé en `.cfclip` en arrière-plan, puis le MP4 est supprimé, seulement après vérification (le `.cfclip` s'ouvre et a la même durée). La ligne de la bibliothèque garde ses favoris, tags, marqueurs et miniature.
+- **Réglage « Compression haute (AV1) »** (Paramètres, désactivé par défaut) :
+  - désactivé : la vidéo et le son sont gardés tels quels (copie sans perte, quasi instantanée ; seul le remplissage CBR disparaît) ;
+  - activé : la vidéo est réencodée en AV1 (carte graphique si elle sait, sinon SVT-AV1 sur le processeur en priorité minimale avec la moitié des threads), le son en Opus. Si aucun encodeur AV1 ne marche avec le FFmpeg fourni, le clip est rangé sans réencodage et l'appli le signale une fois.
+  - Un envoi Discord automatique en cours lit encore le MP4 : la compression attend qu'il soit fini.
+- **Lecture** : l'éditeur et le diaporama lisent un `.cfclip` via une copie de sa vidéo en `.mkv` dans `%LOCALAPPDATA%` (cache `playback`, 1,5 Go au plus, les fichiers inutilisés depuis une heure partent en premier).
+- **Miniatures, capture d'image, export de l'éditeur, réduction pour Discord, diaporama** : lisent le `.cfclip` directement (FFmpeg).
+- **Partage** : clic droit sur un `.cfclip` > **Exporter en MP4** (H.264 + AAC, à côté du clip). « Envoyer sur Discord » passe par la copie MP4 compressée ; « Copier le fichier » refuse un `.cfclip`, que Discord ne lit pas.
+- **FFmpeg fourni** : la recette `packaging/ffmpeg-mini` ajoute SVT-AV1, Opus et dav1d. Il faut reconstruire `.deps/ffmpeg-mini` pour que la compression haute marche dans la version livrée.
 
 ## La question
 
@@ -87,13 +99,16 @@ Les encodeurs de carte graphique vont bien plus vite :
 
 Leur qualité à taille égale n'a pas pu être mesurée ici (pas de carte). Les valeurs de `Packing.cpp` pour ces encodeurs sont des points de départ à régler avec le script.
 
-## Ce qui est dans le prototype
+## Les pièces
 
 - `src/archive/ClipArchive.*` : lecture, écriture, vérification et mise à jour des infos d'un `.cfclip`, arguments d'entrée FFmpeg, et `PayloadDevice` pour le lecteur.
 - `src/archive/Packing.*` : choix de l'encodeur (carte graphique d'abord, puis processeur ; un encodeur listé par FFmpeg mais absent du PC est sauté) et arguments FFmpeg de compression et d'export MP4.
+- `src/archive/Packer.*` : MP4 → `.cfclip` (copie ou AV1) avec vérification, `.cfclip` → MP4, recherche d'un encodeur AV1 qui marche vraiment sur le PC.
+- `src/export/ClipPacker.*` : file d'attente sur son propre thread, utilisée par l'appli.
+- `src/app/ClipArchiveActions.cpp` : branchement dans l'appli (remplacement du MP4, cache de lecture, export MP4).
 - `src/export/MediaJobs.cpp` : l'import (FFprobe), la miniature, la capture d'image, l'export de l'éditeur et la réduction pour Discord acceptent un `.cfclip`.
 - `tools/cfclip` : outil en ligne de commande pour essayer le format sans toucher à l'appli.
-- `tests/ArchiveTests.cpp` : 12 tests, dont un aller-retour complet MP4 → `.cfclip` → MP4 avec le vrai FFmpeg, et un export de l'éditeur depuis un `.cfclip`.
+- `tests/ArchiveTests.cpp` : 16 tests, dont un aller-retour complet MP4 → `.cfclip` → MP4 avec le vrai FFmpeg (copie et AV1), la file d'attente, le déplacement d'une ligne de bibliothèque vers le `.cfclip` et le réglage.
 
 ### Essayer l'outil
 
@@ -118,9 +133,10 @@ Le script ne modifie rien. Il donne, pour chaque clip et chaque candidat (dont `
 
 ## Pas encore fait
 
-- Le lecteur de l'éditeur et le son de l'aperçu (`PlaybackAudio`) lisent encore le fichier par son chemin : il faut les brancher sur `PayloadDevice` et sur les arguments d'entrée. Non testé dans l'appli.
-- La bibliothèque ne liste pas encore les `.cfclip`, l'envoi Discord attend un MP4 et le diaporama lit les clips par leur chemin.
-- Pas de file de compression en arrière-plan ni de réglage dans l'interface (par exemple « compacter les clips de plus de 7 jours »).
+- Pas testé dans l'appli sous Windows : seules les briques (format, compression, file d'attente, bibliothèque, réglage) ont des tests automatiques. À vérifier en vrai : sauvegarde F8 → `.cfclip`, lecture dans l'éditeur (AV1 lu par le lecteur de Qt), export MP4, diaporama.
+- Les clips déjà enregistrés en MP4 ne sont pas convertis.
+- Un replay en cours de compression quand on quitte ClipForge reste en MP4.
+- La copie de lecture d'un gros `.cfclip` (sans compression haute) se fait au moment d'ouvrir le clip et peut figer l'interface une fraction de seconde.
 - Les encodeurs de carte graphique restent à calibrer sur un vrai PC.
 
 ## Piste complémentaire, sans format maison

@@ -450,6 +450,12 @@ ColumnLayout {
             }
         }
         CMenuItem {
+            text: "Exporter en MP4"
+            visible: String(page.contextClip.path || "").toLowerCase().endsWith(".cfclip")
+            height: visible ? implicitHeight : 0
+            onTriggered: appController.exportMp4(page.contextClip.path)
+        }
+        CMenuItem {
             text: "Copier le fichier (coller dans Discord)"
             onTriggered: appController.copyFile(page.contextClip.path)
         }
