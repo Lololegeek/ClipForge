@@ -37,6 +37,13 @@ void Controller::scan() {
     QFileInfoList fresh;
     const auto now = QDateTime::currentDateTime();
     for (const auto &f : entries) {
+        // ".clipforge-<uuid>" files are unfinished exports or trims: never clips. One left by a crash for
+        // more than a day is removed so it does not take disk space forever.
+        if (f.fileName().startsWith(".clipforge-")) {
+            if (f.lastModified().secsTo(now) > 24 * 3600)
+                QFile::remove(f.absoluteFilePath());
+            continue;
+        }
         if (f.lastModified().secsTo(now) < 6) // still being written
             continue;
         auto it = known.constFind(f.absoluteFilePath());

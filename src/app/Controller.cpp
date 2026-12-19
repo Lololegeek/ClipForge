@@ -85,6 +85,11 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
             start();
     });
     connect(engine_, &ObsEngine::state, this, [this](QString s) {
+        // saved() always arrives before the state leaves "Saving". A save that ends without a file (30 s
+        // timeout, failed request, software fallback, stop) sends none: drop its pending entry, or the next
+        // clip would inherit its length, game and markers.
+        if ((state_ == "Saving" && s != "Saving") || s == "Idle" || s == "Error")
+            pendingClips_.clear();
         state_ = s;
         if (s == "Buffering" || s == "Recording")
             replayRetries_ = 0;

@@ -1,18 +1,43 @@
 #include "editor/EditProject.h"
 #include "export/MediaJobs.h"
-#include "library/ClipModel.h"
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
+#include "library/ClipModel.h"
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
+#include "export/SlideshowExport.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 class CoreTests : public QObject {
     Q_OBJECT
   private slots:
+    void slideshowStopsWhenToolsAreMissing() {
+        // No ffprobe/ffmpeg anywhere: the export must end with an error, not stay busy forever.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString clip = dir.filePath("clip.mp4");
+        QFile f(clip);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("x");
+        f.close();
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", "");
+        cf::SlideshowExport slideshow(dir.filePath("missing-tools"));
+        QSignalSpy finished(&slideshow, &cf::SlideshowExport::finished);
+        QVariantMap m{{"path", clip}, {"duration", 2.0}, {"game", "Test"}};
+        const bool started = slideshow.start({m}, QImage(), dir.filePath("out.mp4"));
+        qputenv("PATH", path);
+        QVERIFY(started);
+        QVERIFY(finished.wait(5000));
+        QCOMPARE(finished.first().at(1).toBool(), false);
+        QVERIFY(!slideshow.busy());
+    }
     void discordPresence() {
         namespace d = cf::discord;
         QCOMPARE(d::details("Valorant"), QString("Clippe Valorant avec ClipForge"));
@@ -255,6 +280,37 @@ class CoreTests : public QObject {
         a = cf::MediaJobs::exportArguments(p, "out.mp4", o);
         QVERIFY(!a[a.indexOf("-filter_complex") + 1].contains("[0:a"));
     }
+    void trimKeepsOnlyTheTail() {
+        // Uses the packaged FFmpeg (dist/ClipForge/tools) like the app, or the one on PATH.
+        const QString tools = QCoreApplication::applicationDirPath() + "/tools";
+        QString ffmpeg = tools + "/ffmpeg.exe";
+        if (!QFileInfo::exists(ffmpeg))
+            ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg introuvable");
+        QTemporaryDir d;
+        const QString clip = d.filePath("replay.mp4");
+        QProcess make;
+        make.start(ffmpeg, {"-v",   "error", "-nostdin",  "-y",
+                            "-f",   "lavfi", "-i",        "testsrc=size=320x240:rate=30",
+                            "-f",   "lavfi", "-i",        "sine=frequency=440",
+                            "-t",   "6",     "-c:v",      "mpeg4",
+                            "-c:a", "aac",   "-shortest", clip});
+        QVERIFY(make.waitForFinished(60000));
+        QCOMPARE(make.exitCode(), 0);
+        const qint64 fullSize = QFileInfo(clip).size();
+        QVERIFY(fullSize > 0);
+        cf::MediaJobs jobs(tools, d.filePath("cache"));
+        QSignalSpy trimmed(&jobs, &cf::MediaJobs::trimmed);
+        QSignalSpy failed(&jobs, &cf::MediaJobs::failure);
+        jobs.trimTail(clip, 2);
+        QVERIFY(trimmed.wait(60000));
+        QCOMPARE(failed.count(), 0);
+        QVERIFY(QFileInfo(clip).size() > 0);
+        QVERIFY(QFileInfo(clip).size() < fullSize);
+        // Neither the shortened copy nor the set-aside original may be left behind.
+        QCOMPARE(QDir(d.path()).entryList({".clipforge-*"}, QDir::Files | QDir::Hidden).size(), 0);
+    }
     void libraryPersistence() {
         QTemporaryDir d;
         QString db = d.filePath("library.sqlite"), video = d.filePath("clip.mp4");
@@ -296,6 +352,46 @@ class CoreTests : public QObject {
             model.filter("");
             QVERIFY(model.favorite(id, false));
             QCOMPARE(model.data(model.index(0), cf::ClipModel::Favorite).toBool(), false);
+        }
+        {
+            // A clip saved with no detected game must show under "Sans jeu" (empty game filter).
+            QString noGame = d.filePath("nogame.mp4");
+            QFile g(noGame);
+            QVERIFY(g.open(QIODevice::WriteOnly));
+            g.write("bytes");
+            g.close();
+            cf::ClipModel model(db);
+            model.upsert({{"path", noGame},
+                          {"name", "Menu"},
+                          {"duration", 5.0},
+                          {"size", 5},
+                          {"created", "2026-10-19"}});
+            model.upsert({{"path", d.filePath("nullgame.mp4")},
+                          {"name", "Lobby"},
+                          {"duration", 5.0},
+                          {"size", 5},
+                          {"created", "2026-10-20"},
+                          {"game", QString()}});
+            QCOMPARE(model.count(), 3);
+            const auto games = model.gameList();
+            QCOMPARE(games.size(), 2);
+            bool sansJeu = false;
+            for (const auto &entry : games) {
+                const auto map = entry.toMap();
+                if (map["game"].toString().isEmpty()) {
+                    sansJeu = true;
+                    QCOMPARE(map["count"].toInt(), 2);
+                }
+            }
+            QVERIFY(sansJeu);
+            model.filterGame("");
+            QCOMPARE(model.count(), 2);
+            model.filterGame("*");
+            QVERIFY(QFile::remove(noGame)); // so remove() below never touches the recycle bin
+            for (int i = model.count() - 1; i >= 0; --i)
+                if (model.get(i)["name"].toString() != "Victory_final")
+                    QVERIFY(model.remove(model.get(i)["id"].toInt()));
+            QCOMPARE(model.count(), 1);
         }
         {
             cf::ClipModel model(db);

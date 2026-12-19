@@ -127,8 +127,25 @@ QProcess *SlideshowExport::launch(const QString &program, const QStringList &arg
                 emit progress(std::clamp((elapsed_ + seconds) / total_ * 0.97, 0.0, 0.97));
         }
     });
+    watchStart(p);
     p->start(program, args);
     return p;
+}
+void SlideshowExport::watchStart(QProcess *p) {
+    // A tool that cannot start never sends finished(): stop the export instead of waiting forever.
+    connect(
+        p, &QProcess::errorOccurred, this,
+        [this, p](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart || !running_)
+                return;
+            const QString name = QFileInfo(p->program()).baseName();
+            p->deleteLater();
+            if (cancelled_)
+                return finish(false, "Export annulé.");
+            finish(false, "Impossible de lancer " + (name.isEmpty() ? QStringLiteral("FFmpeg") : name) +
+                              " : réinstallez ClipForge pour retrouver les outils vidéo.");
+        },
+        Qt::QueuedConnection);
 }
 void SlideshowExport::step() {
     if (cancelled_)
@@ -152,6 +169,7 @@ void SlideshowExport::step() {
         probe->deleteLater();
         encode(audio);
     });
+    watchStart(probe);
     probe->start(tool("ffprobe"), {"-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
                                    part.path});
 }

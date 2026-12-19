@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScreen>
@@ -24,8 +25,8 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS *info) {
     SYSTEMTIME t;
     GetLocalTime(&t);
     wchar_t path[MAX_PATH + 64];
-    swprintf(path, MAX_PATH + 64, L"%s\crash-%04d%02d%02d-%02d%02d%02d.dmp", g_crashDir, t.wYear, t.wMonth, t.wDay,
-             t.wHour, t.wMinute, t.wSecond);
+    swprintf(path, MAX_PATH + 64, L"%s\\crash-%04d%02d%02d-%02d%02d%02d.dmp", g_crashDir, t.wYear, t.wMonth,
+             t.wDay, t.wHour, t.wMinute, t.wSecond);
     HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f != INVALID_HANDLE_VALUE) {
         MINIDUMP_EXCEPTION_INFORMATION mei{GetCurrentThreadId(), info, FALSE};
@@ -71,11 +72,19 @@ QString run(const QString &program, const QStringList &args, int ms = 20000) {
 void installCrashHandler(const QString &data) {
     const QString dir = QDir::toNativeSeparators(data + "/crashes");
     QDir().mkpath(dir);
+    // Up to 1.1.0 a missing backslash wrote dumps next to the folder ("crashescrash-*.dmp"): move them in.
+    for (const auto &stray : QDir(data).entryInfoList({"crashescrash-*.dmp"}, QDir::Files))
+        QFile::rename(stray.absoluteFilePath(),
+                      dir + "/" + stray.fileName().mid(QStringLiteral("crashes").size()));
     // Keep only the five most recent dumps.
     auto old = QDir(dir).entryInfoList({"*.dmp"}, QDir::Files, QDir::Time);
     for (int i = 5; i < old.size(); ++i)
         QFile::remove(old[i].absoluteFilePath());
-    dir.toWCharArray(g_crashDir);
+    // The filter runs after a crash and cannot allocate, so the folder is copied into a fixed buffer now.
+    // A path too long for it disables dumps instead of overflowing.
+    if (dir.size() >= MAX_PATH)
+        return;
+    g_crashDir[dir.toWCharArray(g_crashDir)] = L'\0';
     SetUnhandledExceptionFilter(crashFilter);
 }
 
@@ -85,7 +94,9 @@ void Controller::createDiagnosticReport() {
     const QString data = data_;
     const QString version = QString(CF_VERSION_LABEL);
     notify("Création du rapport de diagnostic…");
-    std::thread([this, zip, data, version, stamp] {
+    // The app can quit while the report is being built: never touch a dead Controller.
+    QPointer<Controller> self(this);
+    std::thread([self, zip, data, version, stamp] {
         const QString stage = data + "/diag-" + stamp;
         QDir().mkpath(stage);
         copyScrubbed(data + "/clipforge.log", stage + "/clipforge.log");
@@ -120,12 +131,17 @@ void Controller::createDiagnosticReport() {
         run("tar", {"-a", "-c", "-f", QDir::toNativeSeparators(zip), "-C", QDir::toNativeSeparators(stage), "."}, 60000);
         QDir(stage).removeRecursively();
         const bool ok = QFile::exists(zip);
-        QMetaObject::invokeMethod(this, [this, zip, ok] {
+        QCoreApplication *app = QCoreApplication::instance();
+        if (!app)
+            return;
+        QMetaObject::invokeMethod(app, [self, zip, ok] {
+            if (!self)
+                return;
             if (ok) {
-                notify("Rapport créé : aucun mot de passe ni lien Discord n'y figure.");
-                reveal(zip);
+                self->notify("Rapport créé : aucun mot de passe ni lien Discord n'y figure.");
+                self->reveal(zip);
             } else {
-                notify("Impossible de créer le rapport.", true);
+                self->notify("Impossible de créer le rapport.", true);
             }
         });
     }).detach();
