@@ -4,6 +4,8 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 New-Item -ItemType Directory -Force artifacts | Out-Null
 & ./dist/ClipForge/core_tests.exe -o artifacts/unit.txt,txt
 if($LASTEXITCODE){throw 'Core tests failed.'}
+& ./dist/ClipForge/archive_tests.exe -o artifacts/archive.txt,txt
+if($LASTEXITCODE){throw 'Archive (.cfclip) tests failed.'}
 if($Capture -or $WindowCapture){
  $name=if($WindowCapture){'window-test'}else{'capture-test'}
  $data=Join-Path $PWD ("artifacts/"+$name+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
