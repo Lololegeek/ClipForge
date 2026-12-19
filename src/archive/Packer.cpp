@@ -154,9 +154,11 @@ PackResult packClip(const PackRequest &r, const std::atomic_bool *cancel) {
         result.error = error;
         return result;
     }
-    // The original stays the reference: a .cfclip that FFprobe cannot open or that lost time is discarded.
+    // The original stays the reference: a .cfclip whose video does not match its checksum once read back,
+    // that FFprobe cannot open or that lost time is discarded.
     const QJsonObject after = probe(r.ffprobe, r.destination, cancel);
-    if (firstStream(after, "video").isEmpty() || std::abs(duration(after) - duration(before)) > 0.25) {
+    if (!verify(r.destination) || firstStream(after, "video").isEmpty() ||
+        std::abs(duration(after) - duration(before)) > 0.25) {
         QFile::remove(r.destination);
         result.error = "Vérification du clip compressé ratée : l'original est conservé.";
         return result;

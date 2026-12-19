@@ -23,6 +23,9 @@ Copy-Item .deps/obs/data/libobs "$out/obs/data" -Recurse -Force
 $ffDir=if(Test-Path .deps/ffmpeg-mini/bin){'.deps/ffmpeg-mini/bin'}elseif(Test-Path .deps/ffmpeg-shared/bin){'.deps/ffmpeg-shared/bin'}else{$null}
 if($ffDir){ Copy-Item "$ffDir/*" "$out/tools" -Force }
 else { foreach($tool in @('ffmpeg','ffprobe')) { $command=Get-Command "$tool.exe";Copy-Item $command.Source "$out/tools/$tool.exe" -Force } }
+# A stale or partial FFmpeg silently turns "Compression haute (AV1)" into a plain copy: say so while packaging.
+$encoders=& "$out/tools/ffmpeg.exe" -hide_banner -encoders
+foreach($name in 'libsvtav1','libopus'){ if(!($encoders -match " $name ")){ Write-Warning "FFmpeg has no $name encoder: AV1 high compression will not work (see packaging/ffmpeg-mini/README.md)." } }
 & .deps/Qt/6.8.3/msvc2022_64/bin/windeployqt.exe --release --no-translations --qmldir "$root/ui" "$out/ClipForge.exe"
 if($LASTEXITCODE){throw 'Qt deployment failed.'}
 $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
@@ -40,6 +43,9 @@ Copy-Item README.md,LICENSE,THIRD_PARTY.md $out -Force
 Copy-Item .deps/obs-source/obs-studio-32.2.2-sources/COPYING "$out/licenses/OBS-GPL.txt" -Force
 if(Test-Path .deps/release-notices/qt-everywhere-src-6.8.3/qtbase/LICENSES){
  Copy-Item .deps/release-notices/qt-everywhere-src-6.8.3/qtbase/LICENSES "$out/licenses/Qt" -Recurse -Force
+}
+if(Test-Path .deps/release-notices/ffmpeg-7.1.1){
+ if(Test-Path "$out/licenses/FFmpeg"){Remove-Item "$out/licenses/FFmpeg" -Recurse -Force}
  Copy-Item .deps/release-notices/ffmpeg-7.1.1 "$out/licenses/FFmpeg" -Recurse -Force
  & "$out/tools/ffmpeg.exe" -version | Set-Content "$out/licenses/FFmpeg-build.txt" -Encoding utf8
 }

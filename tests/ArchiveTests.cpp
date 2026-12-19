@@ -6,6 +6,7 @@
 #include "export/MediaJobs.h"
 #include "library/ClipModel.h"
 #include "settings/Settings.h"
+#include "SyntheticMedia.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QProcess>
@@ -42,33 +43,12 @@ class ArchiveTests : public QObject {
     // A short replay-like clip: H.264 in constant bitrate (with filler data, as OBS writes it) + AAC.
     QString replay(const QString &name, const QString &ffmpeg) {
         const QString path = dir_.filePath(name);
-        QProcess::execute(ffmpeg, {"-v",
-                                   "error",
-                                   "-y",
-                                   "-f",
-                                   "lavfi",
-                                   "-i",
-                                   "testsrc2=s=320x180:r=30:d=3",
-                                   "-f",
-                                   "lavfi",
-                                   "-i",
-                                   "sine=d=3",
-                                   "-c:v",
-                                   "libx264",
-                                   "-b:v",
-                                   "2M",
-                                   "-minrate",
-                                   "2M",
-                                   "-maxrate",
-                                   "2M",
-                                   "-bufsize",
-                                   "2M",
-                                   "-x264-params",
-                                   "nal-hrd=cbr",
-                                   "-c:a",
-                                   "aac",
-                                   "-shortest",
-                                   path});
+        QProcess::execute(ffmpeg, QStringList{"-v", "error", "-y"}
+                                      << cf::testmedia::inputs(QDir(dir_.path()), 320, 180, 30, 3)
+                                      << "-c:v" << "libx264" << "-b:v" << "2M" << "-minrate" << "2M"
+                                      << "-maxrate" << "2M" << "-bufsize" << "2M" << "-x264-params"
+                                      << "nal-hrd=cbr" << "-c:a" << "aac"
+                                      << "-shortest" << path);
         return path;
     }
     static double probedDuration(const QString &ffprobe, const QString &path) {
@@ -213,8 +193,8 @@ class ArchiveTests : public QObject {
     }
     // End to end with the real FFmpeg when it is installed: pack a generated clip, read it back, export MP4.
     void withFfmpeg() {
-        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
-        const QString ffprobe = QStandardPaths::findExecutable("ffprobe");
+        const QString ffmpeg = cf::testmedia::tool("ffmpeg");
+        const QString ffprobe = cf::testmedia::tool("ffprobe");
         if (ffmpeg.isEmpty() || ffprobe.isEmpty())
             QSKIP("FFmpeg absent");
         QProcess p;
@@ -229,9 +209,9 @@ class ArchiveTests : public QObject {
         if (encoder.isEmpty())
             QSKIP("no software AV1/HEVC encoder in this FFmpeg");
         const QString source = dir_.filePath("src.mp4"), mkv = dir_.filePath("src.mkv");
-        QCOMPARE(QProcess::execute(ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i",
-                                            "testsrc2=s=320x180:r=30:d=3", "-f", "lavfi", "-i", "sine=d=3",
-                                            "-c:v", "libx264", "-c:a", "aac", "-shortest", source}),
+        QCOMPARE(QProcess::execute(ffmpeg, QStringList{"-v", "error", "-y"}
+                                               << cf::testmedia::inputs(QDir(dir_.path()), 320, 180, 30, 3)
+                                               << "-c:v" << "libx264" << "-c:a" << "aac" << source),
                  0);
         PackOptions o;
         o.frameRate = 30;
@@ -301,8 +281,8 @@ class ArchiveTests : public QObject {
     }
     // The app's own path: a saved replay becomes a .cfclip (copied, or AV1), then goes back to MP4.
     void packReplay() {
-        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
-        const QString ffprobe = QStandardPaths::findExecutable("ffprobe");
+        const QString ffmpeg = cf::testmedia::tool("ffmpeg");
+        const QString ffprobe = cf::testmedia::tool("ffprobe");
         if (ffmpeg.isEmpty() || ffprobe.isEmpty())
             QSKIP("FFmpeg absent");
         const QString source = replay("copy.mp4", ffmpeg);
@@ -348,11 +328,11 @@ class ArchiveTests : public QObject {
         QVERIFY(!exportMp4(ffmpeg, r.destination, mp4)); // never overwrites
     }
     void packerQueue() {
-        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
-        if (ffmpeg.isEmpty() || QStandardPaths::findExecutable("ffprobe").isEmpty())
+        const QString ffmpeg = cf::testmedia::tool("ffmpeg");
+        if (ffmpeg.isEmpty() || cf::testmedia::tool("ffprobe").isEmpty())
             QSKIP("FFmpeg absent");
         const QString source = replay("queued.mp4", ffmpeg);
-        cf::ClipPacker packer({}, dir_.filePath("queue-temp"));
+        cf::ClipPacker packer(QFileInfo(ffmpeg).absolutePath(), dir_.filePath("queue-temp"));
         QSignalSpy packed(&packer, &cf::ClipPacker::packed);
         QSignalSpy failed(&packer, &cf::ClipPacker::packFailed);
         packer.pack(source, "Fortnite", false);

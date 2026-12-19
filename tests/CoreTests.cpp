@@ -6,6 +6,7 @@
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
 #include "export/SlideshowExport.h"
+#include "SyntheticMedia.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -281,21 +282,17 @@ class CoreTests : public QObject {
         QVERIFY(!a[a.indexOf("-filter_complex") + 1].contains("[0:a"));
     }
     void trimKeepsOnlyTheTail() {
-        // Uses the packaged FFmpeg (dist/ClipForge/tools) like the app, or the one on PATH.
-        const QString tools = QCoreApplication::applicationDirPath() + "/tools";
-        QString ffmpeg = tools + "/ffmpeg.exe";
-        if (!QFileInfo::exists(ffmpeg))
-            ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        const QString ffmpeg = cf::testmedia::tool("ffmpeg");
         if (ffmpeg.isEmpty())
             QSKIP("FFmpeg introuvable");
+        const QString tools = QFileInfo(ffmpeg).absolutePath();
         QTemporaryDir d;
         const QString clip = d.filePath("replay.mp4");
         QProcess make;
-        make.start(ffmpeg, {"-v",   "error", "-nostdin",  "-y",
-                            "-f",   "lavfi", "-i",        "testsrc=size=320x240:rate=30",
-                            "-f",   "lavfi", "-i",        "sine=frequency=440",
-                            "-t",   "6",     "-c:v",      "mpeg4",
-                            "-c:a", "aac",   "-shortest", clip});
+        // A keyframe every half second, so the tail can be cut without re-encoding.
+        make.start(ffmpeg, QStringList{"-v", "error", "-nostdin", "-y"}
+                               << cf::testmedia::inputs(QDir(d.path()), 320, 240, 30, 6)
+                               << "-c:v" << "libx264" << "-g" << "15" << "-c:a" << "aac" << clip);
         QVERIFY(make.waitForFinished(60000));
         QCOMPARE(make.exitCode(), 0);
         const qint64 fullSize = QFileInfo(clip).size();

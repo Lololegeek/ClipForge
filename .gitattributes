@@ -2,6 +2,9 @@
 
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Run by MSYS2 bash and patch: CRLF would break them.
+*.sh text eol=lf
+*.patch text eol=lf
 *.ps1 text eol=crlf
 
 *.ico binary

@@ -2,6 +2,7 @@
 // MP4.
 #include "Controller.h"
 #include "archive/ClipArchive.h"
+#include <QLocale>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -64,9 +65,10 @@ void Controller::clipPacked(const QString &source, const QString &archive, qint6
         noteShown = true;
         notify(note, true);
     } else if (after < before) {
+        // One decimal: an AV1 clip is often under 1 Mo, which rounded to "0 Mo".
+        const QLocale fr(QLocale::French);
         notify(QString("Clip compressé : %1 Mo → %2 Mo")
-                   .arg(before / 1048576.0, 0, 'f', 0)
-                   .arg(after / 1048576.0, 0, 'f', 0));
+                   .arg(fr.toString(before / 1048576.0, 'f', 1), fr.toString(after / 1048576.0, 'f', 1)));
     }
     emit changed();
 }

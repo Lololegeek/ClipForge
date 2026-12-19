@@ -18,6 +18,9 @@ if (!(Test-Path .deps/obs/obs.lib)) {
  & lib /nologo /def:.deps/obs/obs.def /machine:x64 /out:.deps/obs/obs.lib
  if ($LASTEXITCODE) { throw 'OBS import library generation failed.' }
 }
+# An MSVC update removes the compiler recorded in the cache: configure again instead of failing.
+$cache='build/CMakeCache.txt'
+if((Test-Path $cache) -and ((Get-Content $cache -Raw) -match '(?m)^CMAKE_CXX_COMPILER:\w+=([^\r\n]+)') -and !(Test-Path $Matches[1])){ $Fresh=$true }
 if($Fresh){& cmake --fresh --preset windows-release}else{& cmake --preset windows-release}
 if ($LASTEXITCODE) { throw 'CMake configuration failed.' }
 if (!$ConfigureOnly) { if($Fresh){& cmake --build build --target clean}; & cmake --build --preset release --parallel 6; if ($LASTEXITCODE) { throw 'Build failed.' } }

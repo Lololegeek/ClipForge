@@ -158,7 +158,7 @@ int main(int argc, char **argv) {
             if (qEnvironmentVariableIsSet("CF_GAME_DIALOG"))
                 QTimer::singleShot(1200, window, [window] {
                     if (auto d = window->findChild<QObject *>("gameDialog"))
-                        QMetaObject::invokeMethod(d, "openFor", Q_ARG(QVariant, "c:\games\demo.exe"),
+                        QMetaObject::invokeMethod(d, "openFor", Q_ARG(QVariant, "c:\\games\\demo.exe"),
                                                   Q_ARG(QVariant, "Firefighting Simulator: Ignite"));
                 });
             if (qEnvironmentVariableIsSet("CF_SLIDESHOW")) // play, recap or summary

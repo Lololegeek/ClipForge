@@ -1,0 +1,42 @@
+name: ClipForge FFmpeg
+description: Builds (or restores) the trimmed FFmpeg of packaging/ffmpeg-mini and puts it on PATH.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore FFmpeg
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          .deps/ffmpeg-mini
+          .deps/release-notices/ffmpeg-7.1.1
+        key: ffmpeg-mini-${{ hashFiles('packaging/ffmpeg-mini/**', '.github/actions/ffmpeg-mini/action.yml') }}
+    - name: Install MSYS2
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        update: true
+        install: >-
+          make patch diffutils
+          mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
+          mingw-w64-x86_64-x264 mingw-w64-x86_64-x265 mingw-w64-x86_64-libwebp
+          mingw-w64-x86_64-svt-av1 mingw-w64-x86_64-opus mingw-w64-x86_64-dav1d mingw-w64-x86_64-zlib
+    - name: Download FFmpeg sources
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-7.1.1.tar.xz'
+        Invoke-WebRequest 'https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz' -OutFile $archive
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1') { throw 'FFmpeg source SHA256 mismatch.' }
+        New-Item -ItemType Directory -Force .deps/ffmpeg-build | Out-Null
+        & "$env:SystemRoot\System32\tar.exe" -xf $archive -C .deps/ffmpeg-build
+        if ($LASTEXITCODE) { throw 'FFmpeg source extraction failed.' }
+    - name: Build FFmpeg
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: msys2 {0}
+      run: bash packaging/ffmpeg-mini/build.sh
+    - name: Add FFmpeg to PATH
+      shell: pwsh
+      run: Add-Content $env:GITHUB_PATH (Resolve-Path .deps/ffmpeg-mini/bin).Path
