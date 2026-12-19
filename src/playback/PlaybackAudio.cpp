@@ -6,6 +6,7 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include <cstring>
+#include <memory>
 namespace cf {
 PlaybackAudio::PlaybackAudio(QObject *parent) : QObject(parent) {
     seekRestart_.setSingleShot(true);
@@ -133,10 +134,16 @@ void PlaybackAudio::start(qint64 position) {
     }
     auto process = new QProcess;
     decoder_ = process;
-    connect(process, &QProcess::readyReadStandardOutput, this, [this, process] {
+    // A pipe read can end in the middle of a 4-byte float sample. The partial sample waits for the next
+    // read: scaling (volume above 100 %) and the sink must only ever see whole samples.
+    auto carry = std::make_shared<QByteArray>();
+    connect(process, &QProcess::readyReadStandardOutput, this, [this, process, carry] {
         if (decoder_ != process)
             return;
-        QByteArray audio = process->readAllStandardOutput();
+        QByteArray audio = *carry + process->readAllStandardOutput();
+        const qsizetype whole = audio.size() - audio.size() % 4;
+        *carry = audio.mid(whole);
+        audio.truncate(whole);
         if (volume_ > 1) {
             for (qsizetype offset = 0; offset + 4 <= audio.size(); offset += 4) {
                 float sample;
@@ -148,7 +155,10 @@ void PlaybackAudio::start(qint64 position) {
         pending_ += audio;
         const qsizetype limit = 192000 * channels_;
         if (pending_.size() > limit) {
-            pending_.remove(0, pending_.size() - limit);
+            // Drop whole frames only, so the left and right channels never swap.
+            const qsizetype frame = 4 * qsizetype(std::max(1, channels_));
+            const qsizetype excess = pending_.size() - limit;
+            pending_.remove(0, std::min(pending_.size(), (excess + frame - 1) / frame * frame));
             fail("Lecture audio ralentie par le périphérique ; tampon limité à 1 s.");
         }
         flush();
