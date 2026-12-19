@@ -298,6 +298,46 @@ class CoreTests : public QObject {
             QCOMPARE(model.data(model.index(0), cf::ClipModel::Favorite).toBool(), false);
         }
         {
+            // A clip saved with no detected game must show under "Sans jeu" (empty game filter).
+            QString noGame = d.filePath("nogame.mp4");
+            QFile g(noGame);
+            QVERIFY(g.open(QIODevice::WriteOnly));
+            g.write("bytes");
+            g.close();
+            cf::ClipModel model(db);
+            model.upsert({{"path", noGame},
+                          {"name", "Menu"},
+                          {"duration", 5.0},
+                          {"size", 5},
+                          {"created", "2026-10-19"}});
+            model.upsert({{"path", d.filePath("nullgame.mp4")},
+                          {"name", "Lobby"},
+                          {"duration", 5.0},
+                          {"size", 5},
+                          {"created", "2026-10-20"},
+                          {"game", QString()}});
+            QCOMPARE(model.count(), 3);
+            const auto games = model.gameList();
+            QCOMPARE(games.size(), 2);
+            bool sansJeu = false;
+            for (const auto &entry : games) {
+                const auto map = entry.toMap();
+                if (map["game"].toString().isEmpty()) {
+                    sansJeu = true;
+                    QCOMPARE(map["count"].toInt(), 2);
+                }
+            }
+            QVERIFY(sansJeu);
+            model.filterGame("");
+            QCOMPARE(model.count(), 2);
+            model.filterGame("*");
+            QVERIFY(QFile::remove(noGame)); // so remove() below never touches the recycle bin
+            for (int i = model.count() - 1; i >= 0; --i)
+                if (model.get(i)["name"].toString() != "Victory_final")
+                    QVERIFY(model.remove(model.get(i)["id"].toInt()));
+            QCOMPARE(model.count(), 1);
+        }
+        {
             cf::ClipModel model(db);
             QCOMPARE(model.count(), 1);
             video = model.get(0)["path"].toString();
