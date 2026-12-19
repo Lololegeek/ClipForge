@@ -10,6 +10,22 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.2.0",
+    date: "20 décembre 2026",
+    summary: "Des clips beaucoup plus légers, avec le nouveau format .cfclip.",
+    changes: [
+      "Nouveau : les clips sont rangés au format .cfclip de ClipForge, sans réencodage et souvent plus légers. Clic droit > Exporter en MP4 pour les partager.",
+      "Nouveau : réglage « Compression haute (AV1) » pour des clips encore plus petits, réencodés en arrière-plan à basse priorité.",
+      "Correction : raccourcir un clip ne peut plus effacer le replay complet.",
+      "Correction : un replay raté ne fausse plus le clip suivant.",
+      "Correction : dans l’aperçu, le son au-dessus de 100 % ne se transforme plus en bruit.",
+      "Correction : le filtre « Sans jeu » n’affiche plus 0 clip, et les fichiers temporaires ne deviennent plus des clips.",
+      "Correction : l’export du diaporama ne reste plus bloqué, et le rapport de diagnostic ne fait plus planter à la fermeture.",
+      "Mises à jour plus sûres : l’installateur écrit sur le disque est vérifié.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.2.0",
+  },
+  {
     version: "1.1.0",
     date: "6 décembre 2026",
     summary: "Ton profil Discord affiche ce que tu clippes, et le son peut venir d’une autre application.",
