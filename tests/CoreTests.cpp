@@ -1,13 +1,16 @@
 #include "editor/EditProject.h"
 #include "export/MediaJobs.h"
-#include "library/ClipModel.h"
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
+#include "library/ClipModel.h"
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 class CoreTests : public QObject {
@@ -254,6 +257,37 @@ class CoreTests : public QObject {
         o.fps = 30;
         a = cf::MediaJobs::exportArguments(p, "out.mp4", o);
         QVERIFY(!a[a.indexOf("-filter_complex") + 1].contains("[0:a"));
+    }
+    void trimKeepsOnlyTheTail() {
+        // Uses the packaged FFmpeg (dist/ClipForge/tools) like the app, or the one on PATH.
+        const QString tools = QCoreApplication::applicationDirPath() + "/tools";
+        QString ffmpeg = tools + "/ffmpeg.exe";
+        if (!QFileInfo::exists(ffmpeg))
+            ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg introuvable");
+        QTemporaryDir d;
+        const QString clip = d.filePath("replay.mp4");
+        QProcess make;
+        make.start(ffmpeg, {"-v",   "error", "-nostdin",  "-y",
+                            "-f",   "lavfi", "-i",        "testsrc=size=320x240:rate=30",
+                            "-f",   "lavfi", "-i",        "sine=frequency=440",
+                            "-t",   "6",     "-c:v",      "mpeg4",
+                            "-c:a", "aac",   "-shortest", clip});
+        QVERIFY(make.waitForFinished(60000));
+        QCOMPARE(make.exitCode(), 0);
+        const qint64 fullSize = QFileInfo(clip).size();
+        QVERIFY(fullSize > 0);
+        cf::MediaJobs jobs(tools, d.filePath("cache"));
+        QSignalSpy trimmed(&jobs, &cf::MediaJobs::trimmed);
+        QSignalSpy failed(&jobs, &cf::MediaJobs::failure);
+        jobs.trimTail(clip, 2);
+        QVERIFY(trimmed.wait(60000));
+        QCOMPARE(failed.count(), 0);
+        QVERIFY(QFileInfo(clip).size() > 0);
+        QVERIFY(QFileInfo(clip).size() < fullSize);
+        // Neither the shortened copy nor the set-aside original may be left behind.
+        QCOMPARE(QDir(d.path()).entryList({".clipforge-*"}, QDir::Files | QDir::Hidden).size(), 0);
     }
     void libraryPersistence() {
         QTemporaryDir d;
