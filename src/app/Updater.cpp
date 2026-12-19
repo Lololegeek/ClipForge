@@ -188,20 +188,28 @@ void Updater::startFullDownload() {
     auto out = std::make_shared<QFile>(file_ + ".part");
     if (!out->open(QIODevice::WriteOnly | QIODevice::Truncate))
         return fail("Impossible d'enregistrer la mise à jour.");
-    auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    auto writeFailed = std::make_shared<bool>(false);
     auto reply = net_->get(request(QUrl(url_)));
-    connect(reply, &QNetworkReply::readyRead, this, [reply, out, hash] {
+    connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed] {
         auto chunk = reply->readAll();
-        hash->addData(chunk);
-        out->write(chunk);
+        // A full disk must stop the download: a truncated installer would fail silently at quit.
+        if (!*writeFailed && out->write(chunk) != chunk.size()) {
+            *writeFailed = true;
+            reply->abort();
+        }
     });
     connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total) {
         progress_ = total > 0 ? double(got) / double(total) : 0;
         emit changed();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, out, hash] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, out, writeFailed] {
         reply->deleteLater();
+        const bool flushed = out->flush();
         out->close();
+        if (*writeFailed || !flushed || out->error() != QFileDevice::NoError) {
+            out->remove();
+            return fail("Impossible d'enregistrer la mise à jour : vérifiez l'espace disque libre.");
+        }
         if (reply->error() != QNetworkReply::NoError) {
             out->remove();
             return fail("Téléchargement de la mise à jour impossible : " + reply->errorString());
@@ -210,7 +218,8 @@ void Updater::startFullDownload() {
             out->remove();
             return fail("Installateur téléchargé invalide.");
         }
-        if (hash->result().toHex() != digest_.mid(7).toLatin1()) {
+        // Hash what is on disk, not what was received: that file is what runs at quit.
+        if (sha256File(out->fileName()) != digest_.mid(7).toLower().toLatin1()) {
             out->remove();
             return fail("Somme de contrôle de la mise à jour incorrecte.");
         }
@@ -332,7 +341,8 @@ void Updater::downloadNextBlob(size_t index) {
             const QString target = data_ + "/update/stage/" + e.path;
             QDir().mkpath(QFileInfo(target).absolutePath());
             QFile f(target);
-            if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(data) != data.size())
+            if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(data) != data.size() ||
+                !f.flush())
                 return "cannot write " + e.path;
         }
         return {};
