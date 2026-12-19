@@ -120,6 +120,9 @@ void Controller::clipSaved(QString p) {
     const auto clip = pendingClips_.isEmpty() ? PendingClip{0, QDateTime::currentMSecsSinceEpoch(), game_}
                                               : pendingClips_.takeFirst();
     p = organizeClipFile(p, clip.game);
+    // Stored as .cfclip once imported (the self-test checks the MP4 itself, so it keeps it).
+    if (!test_)
+        packQueue_.insert(QFileInfo(p).absoluteFilePath());
     if (settings_.discordAuto && !settings_.discordWebhook.trimmed().isEmpty())
         discordQueue_.insert(QFileInfo(p).absoluteFilePath());
     const double window = clip.keep > 0 ? clip.keep : settings_.replaySeconds;
@@ -143,8 +146,13 @@ void Controller::clipSaved(QString p) {
     emit changed();
 }
 void Controller::clipImported(QVariantMap data) {
+    const QString imported = QFileInfo(data["path"].toString()).absoluteFilePath();
+    if (pendingRemoval_.contains(imported))
+        return; // an original already replaced by its .cfclip, found again by a scan before Windows freed it
     if (discordQueue_.remove(QFileInfo(data["path"].toString()).absoluteFilePath()))
         autoDiscord(data);
+    if (packQueue_.remove(imported)) // after autoDiscord, which may still be reading the MP4
+        packWhenReady(imported, data["game"].toString());
     const auto it = clipMarkers_.find(QFileInfo(data["path"].toString()).absoluteFilePath());
     if (it == clipMarkers_.end()) {
         library_.upsert(data);

@@ -43,7 +43,7 @@ FocusScope {
     function load() {
         paused = false;
         player.stop();
-        player.source = fileUrl(clip.path);
+        player.source = fileUrl(appController.playable(clip.path));
         player.play();
         intro.restart();
     }

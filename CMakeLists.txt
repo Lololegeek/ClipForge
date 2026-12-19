@@ -18,6 +18,12 @@ add_library(obs SHARED IMPORTED)
 set_target_properties(obs PROPERTIES IMPORTED_IMPLIB "${OBS_ROOT}/obs.lib" IMPORTED_LOCATION "${OBS_ROOT}/bin/64bit/obs.dll" INTERFACE_INCLUDE_DIRECTORIES "${OBS_SOURCE}/libobs;${CMAKE_BINARY_DIR}/obs-include")
 add_compile_options(/utf-8 /W4 /permissive-)
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+# .cfclip, ClipForge's own clip format (R&D): Qt Core only, shared by the app, the cfclip tool and the tests.
+add_library(clipforge_archive STATIC
+ src/archive/ClipArchive.cpp src/archive/ClipArchive.h src/archive/Packing.cpp src/archive/Packing.h
+ src/archive/Packer.cpp src/archive/Packer.h)
+target_include_directories(clipforge_archive PUBLIC src)
+target_link_libraries(clipforge_archive PUBLIC Qt6::Core)
 add_library(clipforge_core STATIC
  src/settings/Settings.cpp src/settings/Settings.h src/settings/Recommendation.cpp src/settings/Recommendation.h
  src/capture/ObsEngine.cpp src/capture/ObsEngine.h
@@ -26,13 +32,14 @@ add_library(clipforge_core STATIC
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
  src/library/ClipModel.cpp src/library/ClipModel.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
+ src/export/ClipPacker.cpp src/export/ClipPacker.h
  src/editor/EditProject.cpp src/editor/EditProject.h
  src/playback/PlaybackAudio.cpp src/playback/PlaybackAudio.h
  src/integrations/DiscordIpc.cpp src/integrations/DiscordIpc.h src/integrations/DiscordPresence.cpp src/integrations/DiscordPresence.h)
 target_include_directories(clipforge_core PUBLIC src)
-target_link_libraries(clipforge_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 psapi ole32 version)
+target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 psapi ole32 version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
- src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp)
+ src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
@@ -61,6 +68,12 @@ qt_add_executable(media_tests tests/MediaTests.cpp)
 target_link_libraries(media_tests PRIVATE clipforge_core Qt6::Test Qt6::Multimedia)
 qt_add_executable(fallback_tests tests/FallbackTests.cpp)
 target_link_libraries(fallback_tests PRIVATE clipforge_core Qt6::Test)
+qt_add_executable(archive_tests tests/ArchiveTests.cpp)
+target_link_libraries(archive_tests PRIVATE clipforge_core Qt6::Test)
+add_test(NAME archive_tests COMMAND archive_tests)
+# Command-line prototype: pack an MP4 replay into .cfclip, export it back to MP4 (docs/research/CFCLIP.md).
+qt_add_executable(cfclip tools/cfclip/main.cpp)
+target_link_libraries(cfclip PRIVATE clipforge_archive)
 add_executable(ClipForgeFixture WIN32 tests/CaptureFixture.cpp)
 target_link_libraries(ClipForgeFixture PRIVATE user32 gdi32)
 set_tests_properties(core_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

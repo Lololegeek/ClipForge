@@ -1,4 +1,5 @@
 #include "MediaJobs.h"
+#include "archive/ClipArchive.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -10,6 +11,24 @@
 #include <QTimer>
 #include <QUuid>
 namespace cf {
+namespace {
+// Replaces the "-i <path>" pair of an FFmpeg/FFprobe argument list by the input that fits the clip: a .cfclip
+// is read through its Matroska payload. A damaged archive keeps the plain "-i", and FFmpeg's own error is
+// then reported like for any unreadable video.
+QStringList withInput(QStringList args, const QString &path, bool probe = false) {
+    const qsizetype at = args.indexOf(path);
+    QStringList in = archive::inputArguments(path);
+    if (at < 0 || in.isEmpty())
+        return args;
+    if (probe)
+        in.removeAll("-i"); // ffprobe takes the file without -i
+    const qsizetype from = at > 0 && args[at - 1] == "-i" ? at - 1 : at;
+    args.remove(from, at - from + 1);
+    for (qsizetype i = 0; i < in.size(); ++i)
+        args.insert(from + i, in[i]);
+    return args;
+}
+} // namespace
 MediaJobs::MediaJobs(QString t, QString c, QObject *p)
     : QObject(p), tools_(std::move(t)), cache_(std::move(c)) {
     QDir().mkpath(cache_);
@@ -54,7 +73,8 @@ void MediaJobs::run(Import job) {
     auto p = new QProcess(this);
     ++active_;
     p->setProgram(tool("ffprobe"));
-    p->setArguments({"-v", "error", "-show_format", "-show_streams", "-of", "json", job.path});
+    p->setArguments(
+        withInput({"-v", "error", "-show_format", "-show_streams", "-of", "json", job.path}, job.path, true));
     auto timeout = new QTimer(p);
     timeout->setSingleShot(true);
     timeout->setInterval(20000);
@@ -130,10 +150,12 @@ void MediaJobs::run(Import job) {
                     if (thumb->state() != QProcess::NotRunning)
                         thumb->kill();
                 });
-                thumb->start(tool("ffmpeg"),
-                             {"-v", "error", "-nostdin", "-y", "-ss",
-                              QString::number(std::min(1.0, duration / 2)), "-i", job.path, "-frames:v", "1",
-                              "-an", "-sn", "-vf", "scale=480:-2:flags=fast_bilinear", "-q:v", "4", "-threads", "1", image});
+                thumb->start(tool("ffmpeg"), withInput({"-v", "error", "-nostdin", "-y", "-ss",
+                                                        QString::number(std::min(1.0, duration / 2)), "-i",
+                                                        job.path, "-frames:v", "1", "-an", "-sn", "-vf",
+                                                        "scale=480:-2:flags=fast_bilinear", "-q:v", "4",
+                                                        "-threads", "1", image},
+                                                       job.path));
             });
     p->start();
 }
@@ -144,7 +166,8 @@ double MediaJobs::outputDuration(const EditProject &p) {
     return total;
 }
 QStringList MediaJobs::exportArguments(const EditProject &p, QString dest, const ExportOptions &o) {
-    QStringList a{"-v", "error", "-nostdin", "-y", "-i", p.source};
+    QStringList a{"-v", "error", "-nostdin", "-y"};
+    a << withInput({"-i", p.source}, p.source);
     const bool watermark = !o.watermark.isEmpty();
     if (watermark)
         a << "-i" << o.watermark;
@@ -378,11 +401,12 @@ void MediaJobs::shrink(QString source, double seconds, double maxMB, QString des
     connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
             [done](int code, QProcess::ExitStatus status) { done(code == 0 && status == QProcess::NormalExit); });
     p->start(tool("ffmpeg"),
-             {"-v", "error", "-nostdin", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0?", "-vf",
-              QString("fps=30,scale=-2:'min(ih,%1)':flags=lanczos").arg(height), "-c:v", "libx264", "-preset", "fast",
-              "-b:v", QString("%1k").arg(kbps), "-maxrate", QString("%1k").arg(kbps * 3 / 2), "-bufsize",
-              QString("%1k").arg(kbps * 2), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-threads", "4",
-              "-movflags", "+faststart", dest});
+             withInput({"-v", "error", "-nostdin", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0?", "-vf",
+                        QString("fps=30,scale=-2:'min(ih,%1)':flags=lanczos").arg(height), "-c:v", "libx264",
+                        "-preset", "fast", "-b:v", QString("%1k").arg(kbps), "-maxrate",
+                        QString("%1k").arg(kbps * 3 / 2), "-bufsize", QString("%1k").arg(kbps * 2), "-pix_fmt",
+                        "yuv420p", "-c:a", "aac", "-b:a", "96k", "-threads", "4", "-movflags", "+faststart", dest},
+                       source));
 }
 void MediaJobs::snapshot(QString source, double seconds, QString dest) {
     QDir().mkpath(QFileInfo(dest).absolutePath());
@@ -403,8 +427,9 @@ void MediaJobs::snapshot(QString source, double seconds, QString dest) {
                 p->deleteLater();
             });
     // Seeking after -i decodes up to the exact frame, which matters after frame-by-frame stepping.
-    p->start(tool("ffmpeg"), {"-v", "error", "-nostdin", "-y", "-i", source, "-ss", QString::number(seconds, 'f', 3),
-                              "-frames:v", "1", dest});
+    p->start(tool("ffmpeg"), withInput({"-v", "error", "-nostdin", "-y", "-i", source, "-ss",
+                                        QString::number(seconds, 'f', 3), "-frames:v", "1", dest},
+                                       source));
 }
 
 } // namespace cf

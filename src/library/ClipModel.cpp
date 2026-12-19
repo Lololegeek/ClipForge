@@ -400,4 +400,20 @@ int ClipModel::cleanup(qint64 maxBytes, int maxDays) {
     }
     return removed;
 }
+bool ClipModel::moveFile(QString from, QString to, qint64 size) {
+    // Same clip in a new file (a .cfclip replacing its MP4): id, favourite, tags, markers and thumbnail stay.
+    QSqlQuery q(db_);
+    q.prepare("UPDATE clips SET path=?,size=? WHERE path=?");
+    q.addBindValue(to);
+    q.addBindValue(size);
+    q.addBindValue(from);
+    if (!q.exec() || q.numRowsAffected() != 1)
+        return false;
+    for (int i = 0; i < rows_.size(); ++i)
+        if (rows_[i]["path"] == from) {
+            patch(i, {{"path", to}, {"size", size}, {"missing", false}}, {Path, Url, Size, Missing});
+            break;
+        }
+    return true;
+}
 } // namespace cf

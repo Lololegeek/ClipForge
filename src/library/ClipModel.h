@@ -57,6 +57,8 @@ class ClipModel : public QAbstractListModel {
     Q_INVOKABLE bool remove(int id, bool trash = true);
     void upsert(const QVariantMap &);
     void setThumbnail(QString path, QString image);
+    // Points a clip at its new file and size; false when no clip has the old path.
+    bool moveFile(QString from, QString to, qint64 size);
     void reload();
     QHash<QString, qint64> knownFiles() const;
   signals:

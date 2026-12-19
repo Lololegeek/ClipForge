@@ -353,7 +353,8 @@ ColumnLayout {
         MediaPlayer {
             id: player
             objectName: "clipPlayer"
-            source: window.fileUrl(appController.selected.path)
+            // A .cfclip plays from a cached copy of its video; other clips play directly.
+            source: window.fileUrl(appController.playable(appController.selected.path || ""))
             videoOutput: output
             onDurationChanged: function (duration) {
                 if (duration > 0)

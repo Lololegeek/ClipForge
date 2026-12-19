@@ -22,6 +22,9 @@ struct Settings {
     bool discordAuto = false; // send every new clip to the webhook
     bool discordPresence = true; // "Clippe <jeu> avec ClipForge" on the Discord profile
     bool gameFolders = false;
+    // New clips are stored as .cfclip; with high compression their video is re-encoded to AV1 in the
+    // background (much smaller), otherwise it is kept as recorded.
+    bool highCompression = false;
     QJsonObject profiles;
     static Settings defaults();
     static Settings fromJson(const QJsonObject &o);

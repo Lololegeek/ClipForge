@@ -1,4 +1,5 @@
 #include "Controller.h"
+#include "archive/ClipArchive.h"
 #include "platform/WindowCatalog.h"
 #include <QApplication>
 #include <QClipboard>
@@ -29,7 +30,8 @@ void Controller::scan() {
     if (jobs_.pendingImports() > 0)
         return; // an earlier scan is still importing
     QDir dir(settings_.clips);
-    auto entries = dir.entryInfoList({"*.mp4", "*.mkv", "*.mov", "*.webm"}, QDir::Files, QDir::Time);
+    auto entries =
+        dir.entryInfoList({"*.mp4", "*.mkv", "*.mov", "*.webm", "*.cfclip"}, QDir::Files, QDir::Time);
     // Unchanged clips that already have a thumbnail are not probed again on every launch.
     auto known = library_.knownFiles();
     QFileInfoList fresh;
@@ -109,11 +111,11 @@ void Controller::refreshWindows() {
 }
 void Controller::importVideos() {
     for (auto p : QFileDialog::getOpenFileNames(nullptr, "Importer des vidéos", {},
-                                                "Vidéos (*.mp4 *.mkv *.mov *.webm *.avi)"))
+                                                "Vidéos (*.mp4 *.mkv *.mov *.webm *.avi *.cfclip)"))
         jobs_.import(p);
 }
 void Controller::importFiles(QStringList urls) {
-    static const QStringList ok{"mp4", "mkv", "mov", "webm", "avi"};
+    static const QStringList ok{"mp4", "mkv", "mov", "webm", "avi", "cfclip"};
     int count = 0;
     for (const auto &u : urls) {
         const QString p = QUrl(u).isLocalFile() ? QUrl(u).toLocalFile() : u;
@@ -147,11 +149,17 @@ void Controller::selectClip(int i) {
                 }
                 probe->deleteLater();
             });
-    probe->start(QFileInfo(QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe").exists()
-                     ? QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe"
-                     : "ffprobe",
-                 {"-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
-                  project_.source});
+    probe->start(
+        QFileInfo(QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe").exists()
+            ? QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe"
+            : "ffprobe",
+        QStringList{"-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of",
+                    "csv=p=0"} +
+            [&] {
+                auto in = archive::inputArguments(project_.source); // .cfclip: read its video
+                in.removeAll("-i");
+                return in.isEmpty() ? QStringList{project_.source} : in;
+            }());
     undo_.clear();
     redo_.clear();
     emit selectionChanged();
@@ -170,6 +178,10 @@ void Controller::copyFile(QString p) {
         notify("Fichier introuvable.", true);
         return;
     }
+    if (archive::isArchivePath(p)) {
+        notify("Discord ne lit pas les .cfclip : clic droit > Exporter en MP4, puis copie le MP4.", true);
+        return;
+    }
     auto *mime = new QMimeData;
     mime->setUrls({QUrl::fromLocalFile(p)});
     QApplication::clipboard()->setMimeData(mime);
@@ -181,6 +193,15 @@ static bool validHook(const QString &hook) {
     return hook.startsWith("https://discord.com/api/webhooks/") || hook.startsWith("https://discordapp.com/api/webhooks/");
 }
 void Controller::sendToDiscord(QString p) {
+    if (archive::isArchivePath(p)) {
+        // Discord only plays MP4: a .cfclip goes through the same compressed MP4 copy as a heavy clip.
+        const auto info = archive::read(p);
+        const double seconds = info ? info->metadata["source"].toObject()["duration"].toDouble() : 0;
+        discordDurations_[p] = seconds > 0 ? seconds : stored().replaySeconds;
+        notify("Envoi sur Discord…");
+        shrinkForDiscord(p, 24);
+        return;
+    }
     uploadToDiscord(p, p, false, false);
 }
 void Controller::autoDiscord(const QVariantMap &clip) {
@@ -276,6 +297,11 @@ void Controller::exportSlideshow(QVariantList clips, QVariant recapImage) {
     const QString dest =
         recapFolder() + "/Diaporama ClipForge " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH'h'mm") + ".mp4";
     slideshowProgress_ = 0;
+    for (auto &c : clips) { // FFmpeg reads a .cfclip through its cached .mkv, like the players
+        auto m = c.toMap();
+        m["path"] = playable(m["path"].toString());
+        c = m;
+    }
     if (!slideshow_.start(clips, recapImage.value<QImage>(), dest)) {
         notify("Impossible de lancer l'export du diaporama.", true);
         return;
