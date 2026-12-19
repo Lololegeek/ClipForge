@@ -37,6 +37,7 @@ class SlideshowExport : public QObject {
     bool running_ = false, cancelled_ = false, titles_ = false;
     QPointer<QProcess> process_;
     QString tool(const QString &name) const;
+    void watchStart(QProcess *p);
     void step();
     void encode(bool audio);
     void join();
