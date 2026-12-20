@@ -10,6 +10,18 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.3.0",
+    date: "20 décembre 2026",
+    summary: "Les clips .cfclip s’ouvrent et s’exportent directement depuis l’Explorateur Windows.",
+    changes: [
+      "Nouveau : un double-clic sur un .cfclip l’ouvre dans l’éditeur de ClipForge, même s’il vient d’un autre dossier (il rejoint alors ta bibliothèque).",
+      "Nouveau : clic droit sur un .cfclip > « Exporter en MP4 avec ClipForge » pour le partager sans ouvrir l’appli. Sous Windows 11, l’option est dans « Afficher plus d’options ».",
+      "ClipForge devient l’application par défaut des .cfclip, avec son icône (version installée ; la version ZIP portable ne modifie pas Windows).",
+      "Correction : la notification de sauvegarde affiche le nom du .cfclip au lieu de celui du MP4 temporaire.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.3.0",
+  },
+  {
     version: "1.2.0",
     date: "20 décembre 2026",
     summary: "Des clips beaucoup plus légers, avec le nouveau format .cfclip.",
