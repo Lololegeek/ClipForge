@@ -1,5 +1,6 @@
 #include "Controller.h"
 #include "Overlay.h"
+#include "archive/ClipArchive.h"
 #include "platform/WindowCatalog.h"
 #include "settings/Recommendation.h"
 #include <QApplication>
@@ -133,9 +134,11 @@ void Controller::clipSaved(QString p) {
     clipMarkers_[QFileInfo(p).absoluteFilePath()] = offsets;
     if (settings_.saveSound)
         MessageBeep(MB_OK);
-    notify("Clip sauvegardé : " + QFileInfo(p).fileName() + " (cliquez pour l'ouvrir)");
+    // OBS writes an MP4 that becomes a .cfclip a few seconds later: announce the name the clip keeps.
+    const QString shown = QFileInfo(test_ ? p : archive::archivePathFor(p)).fileName();
+    notify("Clip sauvegardé : " + shown + " (cliquez pour l'ouvrir)");
     notifyClip_ = p;
-    toast("Clip sauvegardé", QFileInfo(p).fileName(), Overlay::Success);
+    toast("Clip sauvegardé", shown, Overlay::Success);
     if (clip.keep > 0) {
         clipGames_[p] = clip.game;
         jobs_.trimTail(p, clip.keep);

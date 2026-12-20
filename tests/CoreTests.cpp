@@ -3,6 +3,9 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
 #include "library/ClipModel.h"
+#include "archive/ClipArchive.h"
+#include "platform/FileAssociation.h"
+#include "platform/LaunchRequest.h"
 #include "settings/Recommendation.h"
 #include "settings/Settings.h"
 #include "export/SlideshowExport.h"
@@ -15,6 +18,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <windows.h>
 class CoreTests : public QObject {
     Q_OBJECT
   private slots:
@@ -38,6 +42,74 @@ class CoreTests : public QObject {
         QVERIFY(finished.wait(5000));
         QCOMPARE(finished.first().at(1).toBool(), false);
         QVERIFY(!slideshow.busy());
+    }
+    void explorerLaunchRequests() {
+        using R = cf::LaunchRequest;
+        const QString clip = QFileInfo("C:/Clips/Replay 21-03.cfclip").absoluteFilePath();
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe"}).action, R::None);
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--headless"}).action, R::None);
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "C:\\Clips\\Replay 21-03.cfclip"}), (R{R::Open, clip}));
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--export-mp4", "C:\\Clips\\Replay 21-03.cfclip"}),
+                 (R{R::ExportMp4, clip}));
+        // Flag values are never taken for a clip.
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--data-dir", "D:\\data", "--obs-runtime", "D:\\obs"}).action,
+                 R::None);
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--data-dir", "D:\\data", "C:/Clips/Replay 21-03.cfclip"}),
+                 (R{R::Open, clip}));
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--export-mp4"}).action, R::None);
+        // The socket line survives accents and spaces, and a bare "show" from ClipForge 1.2 still works.
+        for (const R &r : {R{R::Open, "C:/Clips/Défaite épique.cfclip"}, R{R::ExportMp4, "D:/A B/c.cfclip"}}) {
+            const QByteArray line = cf::encodeLaunch(r);
+            QVERIFY(line.endsWith('\n'));
+            QCOMPARE(cf::decodeLaunch(line), r);
+        }
+        QCOMPARE(cf::decodeLaunch("show").action, R::Show);
+        QCOMPARE(cf::decodeLaunch(cf::encodeLaunch({})).action, R::Show);
+        QCOMPARE(cf::decodeLaunch("open\t").action, R::Show);
+        QCOMPARE(cf::decodeLaunch("rm -rf\tC:/x").action, R::Show);
+    }
+    void savedClipIsAnnouncedAsCfclip() {
+        // The toast names the file the clip ends up in, not the MP4 OBS writes first.
+        QCOMPARE(QFileInfo(cf::archive::archivePathFor("C:/Clips/Valorant/Replay 21-03.mp4")).fileName(),
+                 QString("Replay 21-03.cfclip"));
+        QCOMPARE(QFileInfo(cf::archive::archivePathFor("C:/Clips/a.b.mp4")).fileName(), QString("a.b.cfclip"));
+        QCOMPARE(QFileInfo(cf::archive::archivePathFor("C:/Clips/a.mp4")).absolutePath(), QString("C:/Clips"));
+    }
+    void libraryFindsAClipByItsWindowsPath() {
+        QTemporaryDir d;
+        QVERIFY(d.isValid());
+        const QString clip = d.filePath("Replay.cfclip");
+        cf::ClipModel model(d.filePath("library.sqlite"));
+        QVERIFY(model.isOpen());
+        model.upsert({{"path", clip}, {"name", "Replay"}, {"duration", 12.0}, {"size", 5}, {"created", "2026-12-20"},
+                      {"game", "Valorant"}});
+        // Explorer passes backslashes and may change the case; the search filter must not hide the clip.
+        model.filter("nothing matches this");
+        QCOMPARE(model.count(), 0);
+        const auto row = model.byPath(QDir::toNativeSeparators(clip).toUpper());
+        QCOMPARE(row["path"].toString(), clip);
+        QCOMPARE(row["game"].toString(), QString("Valorant"));
+        QVERIFY(row.contains("id"));
+        QVERIFY(model.byPath(d.filePath("other.cfclip")).isEmpty());
+    }
+    void cfclipAssociation() {
+        // A test key under HKEY_CURRENT_USER, never the real Software\\Classes.
+        const QString root = "Software\\ClipForgeTests\\Classes";
+        const QString exe = "C:/Users/Test/AppData/Local/Programs/ClipForge/ClipForge.exe";
+        RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\ClipForgeTests");
+        QVERIFY(!cf::association::isRegistered(exe, root));
+        QVERIFY(cf::association::registerCfclip(exe, root));
+        QVERIFY(cf::association::isRegistered(exe, root));
+        QVERIFY(!cf::association::isRegistered("D:/ClipForge/ClipForge.exe", root));
+        QCOMPARE(cf::association::openCommand(exe),
+                 QString("\"C:\\Users\\Test\\AppData\\Local\\Programs\\ClipForge\\ClipForge.exe\" \"%1\""));
+        QCOMPARE(cf::association::exportCommand(exe),
+                 QString("\"C:\\Users\\Test\\AppData\\Local\\Programs\\ClipForge\\ClipForge.exe\" "
+                         "--export-mp4 \"%1\""));
+        // Moving ClipForge (a new install folder) rewrites the commands.
+        QVERIFY(cf::association::registerCfclip("D:/ClipForge/ClipForge.exe", root));
+        QVERIFY(cf::association::isRegistered("D:/ClipForge/ClipForge.exe", root));
+        QCOMPARE(RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\ClipForgeTests"), LSTATUS(ERROR_SUCCESS));
     }
     void discordPresence() {
         namespace d = cf::discord;

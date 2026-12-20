@@ -127,9 +127,12 @@ void Controller::importFiles(QStringList urls) {
     notify(count ? QString("%1 vidéo(s) en cours d'import.").arg(count) : "Aucune vidéo reconnue dans ce dépôt.", !count);
 }
 void Controller::selectClip(int i) {
-    selected_ = library_.get(i);
-    if (selected_.isEmpty())
+    openClip(library_.get(i));
+}
+void Controller::openClip(const QVariantMap &clip) {
+    if (clip.isEmpty())
         return;
+    selected_ = clip;
     project_ = {};
     project_.source = selected_["path"].toString();
     project_.segments = {{0, selected_["duration"].toDouble(), 1}};

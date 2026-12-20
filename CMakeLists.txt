@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.2.0 LANGUAGES CXX)
+project(ClipForge VERSION 1.3.0 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -29,6 +29,7 @@ add_library(clipforge_core STATIC
  src/capture/ObsEngine.cpp src/capture/ObsEngine.h
  src/capture/sources/ObsSources.cpp src/capture/replay/ObsReplay.cpp src/capture/obs/ObsLifecycle.cpp
  src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h
+ src/platform/LaunchRequest.cpp src/platform/LaunchRequest.h src/platform/FileAssociation.cpp src/platform/FileAssociation.h
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
  src/library/ClipModel.cpp src/library/ClipModel.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
@@ -37,7 +38,7 @@ add_library(clipforge_core STATIC
  src/playback/PlaybackAudio.cpp src/playback/PlaybackAudio.h
  src/integrations/DiscordIpc.cpp src/integrations/DiscordIpc.h src/integrations/DiscordPresence.cpp src/integrations/DiscordPresence.h)
 target_include_directories(clipforge_core PUBLIC src)
-target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 psapi ole32 version)
+target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 advapi32 psapi ole32 version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
  src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
@@ -45,7 +46,7 @@ set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the ric
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.2.0"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.3.0"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES

@@ -1,4 +1,6 @@
 #include "Controller.h"
+#include "platform/FileAssociation.h"
+#include "platform/LaunchRequest.h"
 #include "playback/PlaybackAudio.h"
 #include <QApplication>
 #include <QDateTime>
@@ -23,6 +25,7 @@
 #include <QVideoSink>
 #include <QVideoFrame>
 #include <chrono>
+#include <memory>
 #include <cstdarg>
 #include <thread>
 #include <objbase.h>
@@ -62,6 +65,8 @@ int main(int argc, char **argv) {
     qmlRegisterType<cf::PlaybackAudio>("ClipForge.Playback", 1, 0, "PlaybackAudio");
     const auto args = app.arguments();
     bool test = args.contains("--self-test");
+    // Explorer: "ClipForge.exe <clip>" (double-click) or "ClipForge.exe --export-mp4 <clip>" (right-click).
+    const cf::LaunchRequest launch = test ? cf::LaunchRequest{} : cf::parseLaunch(args);
     auto argument = [&](QString key, QString fallback) {
         int i = args.indexOf(key);
         return i >= 0 && i + 1 < args.size() ? args[i + 1] : fallback;
@@ -73,13 +78,20 @@ int main(int argc, char **argv) {
     QLockFile lock(data + "/instance.lock");
     const QString pipe = "ClipForge-" + QCryptographicHash::hash(QDir::cleanPath(data).toUtf8(), QCryptographicHash::Sha1).toHex().left(16);
     if (!lock.tryLock(0)) {
-        // Another instance owns the data directory: ask it to show its window instead of exiting silently.
+        // Another instance owns the data directory: hand it the request (show its window, open or export a
+        // clip) instead of exiting silently.
         for (int i = 0; i < 10; ++i) {
             QLocalSocket socket;
             socket.connectToServer(pipe);
             if (socket.waitForConnected(500)) {
-                socket.write("show");
+                // Explorer gave this process the right to take the foreground: pass it on, or the running
+                // ClipForge would only flash in the taskbar.
+                AllowSetForegroundWindow(ASFW_ANY);
+                socket.write(cf::encodeLaunch(launch));
                 socket.waitForBytesWritten(1000);
+                socket.disconnectFromServer();
+                if (socket.state() != QLocalSocket::UnconnectedState)
+                    socket.waitForDisconnected(1000);
                 return 0;
             }
             QThread::msleep(300);
@@ -128,8 +140,28 @@ int main(int argc, char **argv) {
         instanceServer.listen(pipe);
         QObject::connect(&instanceServer, &QLocalServer::newConnection, &controller, [&] {
             while (auto client = instanceServer.nextPendingConnection()) {
-                client->deleteLater();
-                emit controller.showWindow();
+                // One request per line; ClipForge 1.2 and older send a bare "show" and close.
+                auto handled = std::make_shared<bool>(false);
+                auto readLines = [&controller, client, handled] {
+                    while (client->canReadLine()) {
+                        *handled = true;
+                        controller.handleLaunch(cf::decodeLaunch(client->readLine(4096)));
+                    }
+                };
+                auto finish = [&controller, client, handled, readLines] {
+                    readLines();
+                    const QByteArray rest = client->readAll();
+                    if (!*handled || !rest.trimmed().isEmpty())
+                        controller.handleLaunch(cf::decodeLaunch(rest.left(4096)));
+                    *handled = true;
+                    client->deleteLater();
+                };
+                QObject::connect(client, &QLocalSocket::readyRead, &controller, readLines);
+                QObject::connect(client, &QLocalSocket::disconnected, &controller, finish);
+                if (client->state() == QLocalSocket::UnconnectedState)
+                    finish();
+                else
+                    readLines();
             }
         });
         QQmlApplicationEngine engine;
@@ -148,7 +180,8 @@ int main(int argc, char **argv) {
             window->requestActivate();
         });
         if(args.contains("--offscreen-window")){window->setFlags(window->flags()|Qt::Tool|Qt::WindowDoesNotAcceptFocus);window->setPosition(-8000,-8000);}
-        if (test || args.contains("--headless"))
+        // An export from Explorer runs in the background: the window opens only for "Ouvrir".
+        if (test || args.contains("--headless") || launch.action == cf::LaunchRequest::ExportMp4)
             window->hide();
         else if (!controller.config()["startMinimized"].toBool())
             window->show();
@@ -229,6 +262,17 @@ int main(int argc, char **argv) {
             QTimer::singleShot(9500,&app,[window,data,&app]{window->grabWindow().save(data+"/editor-playing.png");auto player=qobject_cast<QMediaPlayer*>(window->findChild<QObject*>("clipPlayer"));if(!player||player->position()<1000||!player->videoSink()||!player->videoSink()->videoFrame().isValid()){qCritical("Editor playback validation failed");app.exit(6);}else qInfo("Editor playback validation passed: actual video frame and advancing position");});
             QTimer::singleShot(11000,&app,&QApplication::quit);
         }
+        const bool uiOnly =
+            args.contains("--ui-test") || args.contains("--editor-test") || args.contains("--screenshot");
+        // Installed copies keep the .cfclip association pointing at this ClipForge.exe: an in-app update
+        // replaces the files without running the installer that writes it. The portable ZIP stays unregistered.
+        if (!test && !uiOnly && QFile::exists(dir + "/unins000.exe") &&
+            !cf::association::isRegistered(QCoreApplication::applicationFilePath()))
+            qInfo("cfclip association %s", cf::association::registerCfclip(QCoreApplication::applicationFilePath())
+                                               ? "registered"
+                                               : "could not be written");
+        if (launch.action != cf::LaunchRequest::None)
+            QTimer::singleShot(0, &controller, [&controller, launch] { controller.handleLaunch(launch); });
         result = app.exec();
         if (fixture.state() != QProcess::NotRunning) {
             fixture.kill();

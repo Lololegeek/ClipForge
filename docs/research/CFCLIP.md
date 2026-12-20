@@ -12,6 +12,8 @@ Statut : intégré à l'appli. Chaque nouveau replay est rangé en `.cfclip` ; l
 - **Lecture** : l'éditeur et le diaporama lisent un `.cfclip` via une copie de sa vidéo en `.mkv` dans `%LOCALAPPDATA%` (cache `playback`, 1,5 Go au plus, les fichiers inutilisés depuis une heure partent en premier).
 - **Miniatures, capture d'image, export de l'éditeur, réduction pour Discord, diaporama** : lisent le `.cfclip` directement (FFmpeg).
 - **Partage** : clic droit sur un `.cfclip` > **Exporter en MP4** (H.264 + AAC, à côté du clip). « Envoyer sur Discord » passe par la copie MP4 compressée ; « Copier le fichier » refuse un `.cfclip`, que Discord ne lit pas.
+- **Explorateur Windows** (version installée) : les `.cfclip` ont l'icône de ClipForge, un double-clic ouvre le clip dans l'éditeur (il rejoint la bibliothèque s'il n'y était pas), et le clic droit propose **Ouvrir avec ClipForge** et **Exporter en MP4 avec ClipForge**. Sous Windows 11, ce dernier est dans « Afficher plus d'options ». Si ClipForge tourne déjà, la demande lui est transmise. L'installateur écrit l'association pour l'utilisateur seulement et la retire à la désinstallation ; l'appli la réécrit au lancement, car une mise à jour depuis l'appli ne relance pas l'installateur. La version ZIP portable ne touche pas au registre.
+- **Notification de sauvegarde** : elle annonce le nom du `.cfclip` que le clip va garder, pas le MP4 écrit d'abord par OBS.
 - **FFmpeg fourni** : la recette `packaging/ffmpeg-mini` ajoute SVT-AV1, Opus et dav1d. Il faut reconstruire `.deps/ffmpeg-mini` pour que la compression haute marche dans la version livrée.
 
 ## La question

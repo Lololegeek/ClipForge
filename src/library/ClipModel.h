@@ -61,6 +61,9 @@ class ClipModel : public QAbstractListModel {
     bool moveFile(QString from, QString to, qint64 size);
     void reload();
     QHash<QString, qint64> knownFiles() const;
+    // The library row of a file, whatever the search filter shows; empty when the file is not in the library.
+    // Windows paths ignore case and both slashes.
+    QVariantMap byPath(const QString &path) const;
   signals:
     void countChanged();
     void failure(QString message);

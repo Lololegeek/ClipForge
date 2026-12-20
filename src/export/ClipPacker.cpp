@@ -1,4 +1,5 @@
 #include "ClipPacker.h"
+#include "archive/ClipArchive.h"
 #include "archive/Packing.h"
 #include <QDir>
 #include <QFileInfo>
@@ -32,7 +33,7 @@ void ClipPacker::pack(const QString &mp4, const QString &game, bool highCompress
     const QFileInfo f(mp4);
     Job job;
     job.source = f.absoluteFilePath();
-    job.destination = f.absoluteDir().filePath(f.completeBaseName() + ".cfclip");
+    job.destination = archive::archivePathFor(job.source);
     job.game = game;
     job.highCompression = highCompression;
     QMutexLocker lock(&mutex_);
