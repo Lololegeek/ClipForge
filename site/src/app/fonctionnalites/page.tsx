@@ -5,7 +5,7 @@ import { readRepoDoc } from "@/lib/docs";
 export const metadata: Metadata = {
   title: "Fonctionnalités",
   description:
-    "Périmètre exact de ClipForge 1.0 : ce qui fonctionne, ce qui est limité, ce qui manque.",
+    "Périmètre exact de ClipForge 1.2 : ce qui fonctionne, ce qui est limité, ce qui manque.",
 };
 
 export default async function FeaturesPage() {
