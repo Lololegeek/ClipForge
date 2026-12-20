@@ -1,15 +1,27 @@
 {
-  "tag_name": "v1.1.0",
-  "name": "ClipForge v1.1.0",
-  "html_url": "https://github.com/Lololegeek/ClipForge/releases/tag/v1.1.0",
-  "published_at": "2026-12-06T10:48:00Z",
-  "prerelease": false,
   "assets": [
     {
+      "browser_download_url": "https://github.com/Lololegeek/ClipForge/releases/download/v1.2.0/ClipForge-manifest.json",
+      "digest": "sha256:5f8d97385343ab0f804a9bcb09ed4e10e514c0678763fc038f2da7e76627b2de",
+      "name": "ClipForge-manifest.json",
+      "size": 381013
+    },
+    {
+      "browser_download_url": "https://github.com/Lololegeek/ClipForge/releases/download/v1.2.0/ClipForge-Setup-x64.exe",
+      "digest": "sha256:cdc6e4af9b5d84f985299a991fe1aec3b1451b9edbee579a313166f62a45ecc4",
       "name": "ClipForge-Setup-x64.exe",
-      "size": 108060945,
-      "browser_download_url": "https://github.com/Lololegeek/ClipForge/releases/download/v1.1.0/ClipForge-Setup-x64.exe",
-      "digest": "sha256:5607ea6fcdb13786b008f961dd0bfd5c1a8901bb958d9b91e9d637ac01e0b426"
+      "size": 63658210
+    },
+    {
+      "browser_download_url": "https://github.com/Lololegeek/ClipForge/releases/download/v1.2.0/ClipForge-Windows-x64.zip",
+      "digest": "sha256:3c022ff3a0dec459e59bb92918d98ac3175042311687ad96f982659a76a7cb0b",
+      "name": "ClipForge-Windows-x64.zip",
+      "size": 97366921
     }
-  ]
+  ],
+  "html_url": "https://github.com/Lololegeek/ClipForge/releases/tag/v1.2.0",
+  "name": "ClipForge v1.2.0",
+  "prerelease": false,
+  "published_at": "2026-12-19T23:25:47Z",
+  "tag_name": "v1.2.0"
 }

@@ -9,6 +9,9 @@ export function HeroVersion() {
     queryKey: ["latest-release"],
     queryFn: ({ signal }) => fetchLatestRelease(signal),
     initialData: RELEASE_SNAPSHOT,
+    // Instantané du build : affiché tout de suite, mais considéré comme ancien pour
+    // que GitHub soit interrogé au chargement (sinon staleTime le garde 60 s).
+    initialDataUpdatedAt: 0,
     staleTime: 60_000,
   });
   const tag = (data ?? RELEASE_SNAPSHOT).tag_name.replace(/^v/, "");
