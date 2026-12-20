@@ -2,13 +2,13 @@
  #define SourceDir "..\dist\ClipForge"
 #endif
 #ifndef AppVersion
- #define AppVersion "1.2.0"
+ #define AppVersion "1.3.0"
 #endif
 [Setup]
 AppId={{C38E01B3-9388-4B47-ACE2-04EB912F4160}
 AppName=ClipForge
 AppVersion={#AppVersion}
-AppVerName=ClipForge 1.2.0
+AppVerName=ClipForge 1.3.0
 AppPublisher=ClipForge contributors
 AppPublisherURL=https://github.com/Lololegeek/ClipForge
 AppSupportURL=https://github.com/Lololegeek/ClipForge/issues
@@ -30,6 +30,8 @@ UninstallDisplayIcon={app}\ClipForge.exe
 LicenseFile=..\LICENSE
 CloseApplications=yes
 SetupLogging=yes
+; .cfclip association below: Explorer refreshes its icons and verbs after install and uninstall.
+ChangesAssociations=yes
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
@@ -42,6 +44,21 @@ Name: "{group}\ClipForge"; Filename: "{app}\ClipForge.exe"; IconFilename: "{app}
 Name: "{autodesktop}\ClipForge"; Filename: "{app}\ClipForge.exe"; IconFilename: "{app}\ClipForge.ico"; AppUserModelID: "ClipForge.Desktop"; Tasks: desktopicon
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ClipForge"; ValueData: """{app}\ClipForge.exe"" --headless"; Tasks: startup; Flags: uninsdeletevalue
+; .cfclip files open in ClipForge, with "Exporter en MP4" in their right-click menu. Same keys as
+; src/platform/FileAssociation.cpp, which writes them again at launch after an in-app update.
+Root: HKCU; Subkey: "Software\Classes\.cfclip"; ValueType: string; ValueName: ""; ValueData: "ClipForge.cfclip"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.cfclip\OpenWithProgids"; ValueType: string; ValueName: "ClipForge.cfclip"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\.cfclip"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip"; ValueType: string; ValueName: ""; ValueData: "Clip ClipForge"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Clip ClipForge"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\ClipForge.exe,0"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell"; ValueType: string; ValueName: ""; ValueData: "open"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\open"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Ouvrir avec ClipForge"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\open"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\ClipForge.exe,0"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ClipForge.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\exportmp4"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Exporter en MP4 avec ClipForge"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\exportmp4"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\ClipForge.exe,0"
+Root: HKCU; Subkey: "Software\Classes\ClipForge.cfclip\shell\exportmp4\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ClipForge.exe"" --export-mp4 ""%1"""
 [Run]
 Filename: "{app}\ClipForge.exe"; Parameters: "--headless"; Flags: nowait; Check: Relaunch
 Filename: "{app}\ClipForge.exe"; Description: "Lancer ClipForge"; Flags: nowait postinstall skipifsilent unchecked

@@ -1,5 +1,5 @@
 // .cfclip in the app: new replays are stored as ClipForge clips, played through a cached .mkv, exported to
-// MP4.
+// MP4, and opened or exported from Windows Explorer.
 #include "Controller.h"
 #include "archive/ClipArchive.h"
 #include <QLocale>
@@ -119,6 +119,58 @@ QString Controller::playable(QString path) {
         return path;
     }
     return out;
+}
+
+void Controller::handleLaunch(const LaunchRequest &request) {
+    static const QStringList videos{"mp4", "mkv", "mov", "webm", "avi", "cfclip"};
+    const QFileInfo f(request.path);
+    switch (request.action) {
+    case LaunchRequest::None:
+        return;
+    case LaunchRequest::Show:
+        emit showWindow();
+        return;
+    case LaunchRequest::Open: {
+        emit showWindow();
+        if (!f.isFile()) {
+            notify("Clip introuvable : " + f.fileName(), true);
+            return;
+        }
+        if (!videos.contains(f.suffix().toLower())) {
+            notify("ClipForge n'ouvre pas ce type de fichier : " + f.fileName(), true);
+            return;
+        }
+        const auto row = library_.byPath(f.absoluteFilePath());
+        if (!row.isEmpty()) {
+            openClip(row);
+            return;
+        }
+        // A clip from another folder (or a copy from a friend): it joins the library, then opens.
+        pendingOpen_ = f.absoluteFilePath();
+        jobs_.import(pendingOpen_);
+        return;
+    }
+    case LaunchRequest::ExportMp4:
+        if (!f.isFile()) {
+            notify("Clip introuvable : " + f.fileName(), true);
+            return;
+        }
+        if (!archive::isArchivePath(request.path)) {
+            notify("Seuls les clips .cfclip s'exportent en MP4 : " + f.fileName(), true);
+            return;
+        }
+        exportMp4(f.absoluteFilePath());
+        return;
+    }
+}
+
+void Controller::openWhenImported(const QVariantMap &data) {
+    const QString path = QFileInfo(data.value("path").toString()).absoluteFilePath();
+    if (pendingOpen_.isEmpty() || path.compare(pendingOpen_, Qt::CaseInsensitive) != 0)
+        return;
+    pendingOpen_.clear();
+    const auto row = library_.byPath(path);
+    openClip(row.isEmpty() ? data : row);
 }
 
 void Controller::exportMp4(QString path) {

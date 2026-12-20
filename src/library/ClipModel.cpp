@@ -131,6 +131,19 @@ QHash<QString, qint64> ClipModel::knownFiles() const {
             known.insert(q.value(0).toString(), q.value(1).toLongLong());
     return known;
 }
+QVariantMap ClipModel::byPath(const QString &path) const {
+    QSqlQuery q(db_);
+    q.prepare("SELECT * FROM clips WHERE REPLACE(path,'\\','/')=? COLLATE NOCASE LIMIT 1");
+    q.addBindValue(QDir::fromNativeSeparators(path));
+    QVariantMap m;
+    if (!q.exec() || !q.next())
+        return m;
+    auto r = q.record();
+    for (int i = 0; i < r.count(); ++i)
+        m[r.fieldName(i)] = q.value(i);
+    m["missing"] = !QFileInfo::exists(m["path"].toString());
+    return m;
+}
 void ClipModel::filter(QString s, QString o, bool f) {
     search_ = s;
     order_ = QStringList{"created", "duration", "size", "name"}.contains(o) ? o : "created";

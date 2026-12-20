@@ -47,6 +47,8 @@ struct Info {
 
 quint32 crc32(const QByteArray &data);
 bool isArchivePath(const QString &path);
+// Where a replay's .cfclip goes: same folder, same name ("Replay 21-03.mp4" -> "Replay 21-03.cfclip").
+QString archivePathFor(const QString &source);
 // Reads and checks the header and the metadata. The payload is not hashed here: use verify() for that.
 std::optional<Info> read(const QString &path, QString *error = nullptr);
 // Wraps an existing Matroska file. Streams it once, writes its SHA-256 into the metadata, and writes the

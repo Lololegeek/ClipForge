@@ -1,6 +1,7 @@
 #include "archive/ClipArchive.h"
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -70,6 +71,11 @@ quint32 crc32(const QByteArray &data) {
 
 bool isArchivePath(const QString &path) {
     return QFileInfo(path).suffix().compare(kSuffix, Qt::CaseInsensitive) == 0;
+}
+
+QString archivePathFor(const QString &source) {
+    const QFileInfo f(source);
+    return f.absoluteDir().filePath(f.completeBaseName() + "." + kSuffix);
 }
 
 std::optional<Info> read(const QString &path, QString *error) {

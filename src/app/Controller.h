@@ -6,6 +6,7 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include "Updater.h"
 #include "library/ClipModel.h"
+#include "platform/LaunchRequest.h"
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QCoreApplication>
@@ -249,6 +250,9 @@ class Controller : public QObject {
     Q_INVOKABLE void checkForUpdates();
     Q_INVOKABLE void installUpdate();
     void runSelfTest();
+    // A request from Windows Explorer (double-click or right-click on a clip), at launch or forwarded by a
+    // second ClipForge.exe: open the clip in the editor, or export it to MP4 next to it.
+    void handleLaunch(const LaunchRequest &request);
     bool allowClose() const;
     void notify(QString text, bool error = false);
   signals:
@@ -334,6 +338,9 @@ class Controller : public QObject {
     QString organizeClipFile(const QString &path, const QString &gameName);
     QString currentGameName() const;
     void clipImported(QVariantMap data);
+    void openClip(const QVariantMap &clip); // in the editor (selectClip with a row instead of an index)
+    QString pendingOpen_; // a clip opened from Explorer that is not in the library yet: open it once imported
+    void openWhenImported(const QVariantMap &data);
     void autoDiscord(const QVariantMap &clip);
     void shrinkForDiscord(const QString &clip, double maxMB);
     // automatic: sent right after saving (quiet start, clickable result); removeAfter: file is a temporary copy.

@@ -146,6 +146,7 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         emit changed();
     });
     connect(&jobs_, &MediaJobs::imported, this, &Controller::clipImported);
+    connect(&jobs_, &MediaJobs::imported, this, &Controller::openWhenImported); // after the upsert
     connectPacker();
     connect(&jobs_, &MediaJobs::shrunk, this, [this](QString source, QString copy, bool ok) {
         if (ok)
