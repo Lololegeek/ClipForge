@@ -40,6 +40,10 @@ ClipModel::ClipModel(QString path, QObject *p) : QAbstractListModel(p) {
         q.exec("UPDATE clips SET game='' WHERE game IS NULL");
         q.exec("PRAGMA user_version=2");
     }
+    if (version < 3) { // 3 = clips already reviewed in the quick sort (1.4)
+        q.exec("ALTER TABLE clips ADD COLUMN sorted INTEGER DEFAULT 0");
+        q.exec("PRAGMA user_version=3");
+    }
     reload();
 }
 ClipModel::~ClipModel() {
@@ -105,8 +109,10 @@ QString ClipModel::where() const {
            QString(favorites_ ? " AND favorite=1" : "") + QString(game_.isNull() ? "" : " AND game=:game");
 }
 QString ClipModel::pattern() const {
+    return likePattern(search_);
+}
+QString ClipModel::likePattern(QString s) {
     // Typed % and _ are literal characters, not SQL wildcards.
-    auto s = search_;
     s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     return "%" + s + "%";
 }
@@ -117,6 +123,7 @@ int ClipModel::rowOf(int id) const {
     return -1;
 }
 void ClipModel::patch(int row, const QVariantMap &values, const QList<int> &roles) {
+    emit edited();
     if (row < 0 || row >= rows_.size())
         return;
     for (auto it = values.begin(); it != values.end(); ++it)
@@ -181,6 +188,7 @@ void ClipModel::reload() {
     endResetModel();
     fetchMore({});
     emit countChanged();
+    emit edited();
 }
 bool ClipModel::canFetchMore(const QModelIndex &p) const {
     return !p.isValid() && rows_.size() < total_;
@@ -270,6 +278,7 @@ void ClipModel::setThumbnail(QString p, QString t) {
     for (int i = 0; i < rows_.size(); ++i)
         if (rows_[i]["path"] == p)
             patch(i, {{"thumbnail", t}}, {Thumbnail});
+    emit edited();
 }
 bool ClipModel::favorite(int id, bool v) {
     QSqlQuery q(db_);
@@ -340,6 +349,7 @@ bool ClipModel::remove(int id, bool trash) {
         endRemoveRows();
         --total_;
         emit countChanged();
+        emit edited();
     } else if (ok)
         reload();
     return ok;
@@ -427,6 +437,7 @@ bool ClipModel::moveFile(QString from, QString to, qint64 size) {
             patch(i, {{"path", to}, {"size", size}, {"missing", false}}, {Path, Url, Size, Missing});
             break;
         }
+    emit edited();
     return true;
 }
 } // namespace cf

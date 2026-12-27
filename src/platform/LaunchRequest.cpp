@@ -7,7 +7,7 @@ QString absolute(const QString &path) {
 }
 } // namespace
 LaunchRequest parseLaunch(const QStringList &args) {
-    static const QStringList withValue{"--data-dir", "--obs-runtime"};
+    static const QStringList withValue{"--data-dir", "--obs-runtime", "--ui-script"};
     LaunchRequest r;
     for (int i = 1; i < args.size(); ++i) {
         const QString &a = args[i];

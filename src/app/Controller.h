@@ -6,6 +6,7 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include "Updater.h"
 #include "library/ClipModel.h"
+#include "library/ClipPreviews.h"
 #include "platform/LaunchRequest.h"
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -58,6 +59,8 @@ class Controller : public QObject {
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY editChanged)
     Q_PROPERTY(bool micMuted READ micMuted NOTIFY changed)
     Q_PROPERTY(QVariantMap edit READ edit NOTIFY editChanged)
+    Q_PROPERTY(QObject *previews READ previews CONSTANT)
+    Q_PROPERTY(bool animations READ animations CONSTANT)
   public:
     Controller(QString runtime, QString data, QString tools, bool test = false);
     ~Controller();
@@ -173,13 +176,21 @@ class Controller : public QObject {
     ClipModel *library() {
         return &library_;
     }
+    QObject *previews() {
+        return &previews_;
+    }
+    // Windows > Accessibility > Visual effects > Animation effects.
+    static bool animations();
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void saveReplay();
     Q_INVOKABLE void saveFull();
     Q_INVOKABLE void addMarker();
+    Q_INVOKABLE void saveSeconds(double seconds); // the last `seconds` of the replay
     void toggleRecording(); // self-test only
     Q_INVOKABLE bool apply(QVariantMap settings);
+    // Changes only the given settings, without a notification. App-level ones never wait for the capture.
+    Q_INVOKABLE bool update(QVariantMap changes);
     // Capture values suited to this PC: {preset (0 Léger, 1 Équilibré, 2 Maximum), reason, settings}. Saves nothing.
     Q_INVOKABLE QVariantMap recommendedConfig() const;
     // Saves and applies the recommended capture values; folders, hotkeys and audio choices are kept.
@@ -235,6 +246,18 @@ class Controller : public QObject {
         jobs_.cancelExport();
     }
     Q_INVOKABLE void setCrop(double x, double y, double w, double h);
+    // ----- New interface (NextUiActions.cpp, ShareActions.cpp) -----
+    // Opens a clip by library id; the current montage is kept when it is already the open one.
+    Q_INVOKABLE void openClipId(int id);
+    // Renames the open clip and its file; the players must have released the file.
+    Q_INVOKABLE bool renameSelected(QString name);
+    // Replaces every passage in one undo step: list of {in, out, speed} in export order.
+    Q_INVOKABLE bool setSegments(QVariantList segments);
+    // Exports the montage to <clips>/Exports without asking for a name. then: "" (file), "copy" or "discord".
+    // Ends with shareFinished().
+    Q_INVOKABLE void shareClip(QVariantMap options, QString then);
+    // Puts a file any app can read on the clipboard: a .cfclip is converted to MP4 in <clips>/Exports first.
+    Q_INVOKABLE void copyShareable(QString path);
     Q_INVOKABLE void captureFrame(double seconds);
     Q_INVOKABLE void cleanupNow();
     Q_INVOKABLE void saveProject();
@@ -254,8 +277,12 @@ class Controller : public QObject {
     // second ClipForge.exe: open the clip in the editor, or export it to MP4 next to it.
     void handleLaunch(const LaunchRequest &request);
     bool allowClose() const;
-    void notify(QString text, bool error = false);
+    // inApp: also announced by the toasts of the new interface (false when it shows something better).
+    void notify(QString text, bool error = false, bool inApp = true);
   signals:
+    void noticed(QString text, bool error);
+    void clipReady(int id);                        // a clip just saved is in the library
+    void shareFinished(QString path, QString then); // empty path: failed or cancelled
     void changed();
     void configChanged();
     void catalogChanged();
@@ -278,6 +305,7 @@ class Controller : public QObject {
     void useSettings(const Settings &next, const QString &why);
     static Settings withProfile(const Settings &base, const QJsonObject &profile);
     ClipModel library_;
+    ClipPreviews previews_;
     MediaJobs jobs_;
     SlideshowExport slideshow_;
     ClipPacker packer_;            // new replays -> .cfclip (ClipArchiveActions.cpp)
@@ -289,6 +317,14 @@ class Controller : public QObject {
                     const QString &note);
     void removeOriginal(const QString &path, int attempt);
     double slideshowProgress_ = 0;
+    // One export at a time: a share ends with shareFinished(), a normal export joins the library.
+    bool sharing_ = false;
+    QString shareThen_;
+    QSet<QString> copyWhenExported_; // .cfclip clips whose MP4 copy goes on the clipboard
+    void startExport(const QVariantMap &options, const QString &destination);
+    void finishShare(const QString &path);
+    QString exportsFolder() const;
+    bool save(const Settings &next, bool quiet);
     QString recapFolder();
     GlobalHotkeys hotkeys_;
     Updater updater_;

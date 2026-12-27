@@ -34,6 +34,7 @@ ULONG CALLBACK powerCallback(PVOID context, ULONG type, PVOID) {
 
 Controller::Controller(QString runtime, QString data, QString tools, bool test)
     : data_(data), settings_(Settings::load(data + "/settings.json")), library_(data + "/library.sqlite"),
+      previews_(tools, data + "/previews"),
       jobs_(tools, data + "/thumbnails"), slideshow_(tools), packer_(tools, data + "/packing"),
       updater_(data), engine_(new ObsEngine(runtime, data + "/obs")), test_(test) {
     qRegisterMetaType<Settings>();
@@ -173,9 +174,17 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         progress_ = p;
         emit changed();
     });
-    connect(&jobs_, &MediaJobs::exportBusy, this, [this](bool) { emit changed(); });
+    connect(&jobs_, &MediaJobs::exportBusy, this, [this](bool busy) {
+        if (!busy && sharing_) // exported() came first when it worked: this one failed or was cancelled
+            finishShare({});
+        emit changed();
+    });
     connect(&jobs_, &MediaJobs::exported, this, [this](QString p) {
         lastExport_ = p;
+        if (sharing_) {
+            finishShare(p);
+            return;
+        }
         if (p.endsWith(".mp4", Qt::CaseInsensitive))
             jobs_.import(p, exportGame_);
         notify("Export terminé : " + QFileInfo(p).fileName());
@@ -201,7 +210,7 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         if (autostart())
             setAutostart(true);
         connect(&updater_, &Updater::changed, this, &Controller::changed);
-        connect(&updater_, &Updater::message, this, &Controller::notify);
+        connect(&updater_, &Updater::message, this, [this](const QString &text) { notify(text); });
         updateTimer_.setInterval(6 * 3600 * 1000);
         connect(&updateTimer_, &QTimer::timeout, this, [this] {
             if (settings_.autoUpdate)
@@ -327,7 +336,7 @@ void Controller::toast(const QString &title, const QString &subtitle, int kind) 
     if (overlay_ && settings_.gameOverlay)
         overlay_->show(title, subtitle, Overlay::Kind(kind));
 }
-void Controller::notify(QString s, bool error) {
+void Controller::notify(QString s, bool error, bool inApp) {
     message_ = s;
     // Identical notices (key mashing, repeated failures) are shown and logged once per few seconds.
     bool repeat = s == lastNotice_ && notifyGate_.isValid() && notifyGate_.elapsed() < 4000;
@@ -338,6 +347,8 @@ void Controller::notify(QString s, bool error) {
         return;
     }
     qInfo().noquote() << (error ? "ERROR: " : "INFO: ") + s;
+    if (inApp)
+        emit noticed(s, error);
     notifyClip_.clear();
     if (tray_)
         tray_->showMessage("ClipForge", s, error ? QSystemTrayIcon::Warning : QSystemTrayIcon::Information,

@@ -2,22 +2,36 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property color canvas: "#101119"
-    readonly property color navigation: "#171822"
-    readonly property color surface: "#20222f"
-    readonly property color raised: "#292c3c"
-    readonly property color line: "#36394d"
+    // Set by App.qml. next: palette of the new interface. motion: false when Windows animations are off.
+    property bool next: false
+    property bool motion: true
+    readonly property color canvas: next ? "#0c0c0e" : "#101119"
+    readonly property color navigation: next ? "#151517" : "#171822"
+    readonly property color surface: next ? "#1e1e21" : "#20222f"
+    readonly property color raised: next ? "#28282c" : "#292c3c"
+    readonly property color line: next ? "#2a2a2e" : "#36394d"
+    readonly property color edge: "#3a3a40" // border of what floats above the page (new interface)
     readonly property color accent: "#8c8cff"
     readonly property color accentHover: "#a3a3ff"
-    readonly property color accentSurface: "#30304c"
-    readonly property color text: "#f0f1fa"
-    readonly property color secondary: "#b0b3c8"
+    readonly property color accentSurface: next ? "#2b2b4a" : "#30304c"
+    readonly property color text: next ? "#f3f3f5" : "#f0f1fa"
+    readonly property color secondary: next ? "#b4b4bd" : "#b0b3c8"
+    readonly property color muted: "#92929c"
     readonly property color success: "#81d9b1"
-    readonly property color danger: "#ffadb5"
+    readonly property color danger: next ? "#ff7a80" : "#ffadb5"
+    readonly property color dangerSurface: "#3a1d20"
+    // Main action: accent in the classic interface, white in the new one, where the accent only marks time.
+    readonly property color primary: next ? "#f3f3f5" : accent
+    readonly property color primaryHover: next ? "#d9d9de" : accentHover
+    readonly property color primaryDown: next ? "#c4c4cb" : "#7777e0"
+    readonly property color primaryText: next ? "#0c0c0e" : "#101119"
     readonly property string font: "Segoe UI"
     readonly property string mono: "Consolas"
     readonly property int radius: 12
     readonly property int radiusSm: 8
+    function time(ms) {
+        return motion ? ms : 0;
+    }
     // Plain-language label for a capture mode stored in the config.
     function sourceLabel(mode) {
         return ({ "display": "Écran entier", "window": "Fenêtre", "game": "Jeu" })[mode] || "Écran entier";

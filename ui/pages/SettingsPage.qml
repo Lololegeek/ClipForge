@@ -85,6 +85,8 @@ ColumnLayout {
         draft.highCompression = highCompression.checked;
         draft.cleanupGB = Number(cleanupGB.text);
         draft.cleanupDays = Number(cleanupDays.text);
+        draft.newUi = appController.config.newUi; // changed by their own buttons, not by this form
+        draft.newUiIntro = appController.config.newUiIntro;
         appController.apply(draft);
     }
     RowLayout {
@@ -122,6 +124,11 @@ ColumnLayout {
         ColumnLayout {
             width: Math.min(parent.width, 780)
             spacing: 20
+            NewInterfaceCard {
+                Layout.fillWidth: true
+                onDiscover: window.presentNewInterface()
+                onActivate: window.useNewInterface(true)
+            }
             Text {
                 text: "Capture"
                 color: Theme.text

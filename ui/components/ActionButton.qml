@@ -15,7 +15,7 @@ Button {
     contentItem: Text {
         text: control.text
         font: control.font
-        color: !control.enabled ? Theme.secondary : (control.primary || control.danger) ? "#101119" : Theme.text
+        color: !control.enabled ? Theme.secondary : (control.primary || control.danger) ? Theme.primaryText : Theme.text
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -25,7 +25,7 @@ Button {
     }
     background: Rectangle {
         radius: Theme.radiusSm
-        color: !control.enabled ? Theme.surface : control.danger ? (control.down ? "#e08e97" : control.hovered ? "#ffc4ca" : Theme.danger) : control.primary ? (control.down ? "#7777e0" : control.hovered ? Theme.accentHover : Theme.accent) : (control.down ? Theme.accentSurface : control.hovered ? Theme.raised : Theme.surface)
+        color: !control.enabled ? Theme.surface : control.danger ? (control.down ? "#e08e97" : control.hovered ? "#ffc4ca" : Theme.danger) : control.primary ? (control.down ? Theme.primaryDown : control.hovered ? Theme.primaryHover : Theme.primary) : (control.down ? Theme.accentSurface : control.hovered ? Theme.raised : Theme.surface)
         border.color: control.activeFocus ? Theme.accent : "transparent"
         border.width: control.activeFocus ? 2 : 0
         opacity: control.enabled ? 1 : 0.55

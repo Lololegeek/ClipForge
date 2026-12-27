@@ -25,6 +25,8 @@ struct Settings {
     // New clips are stored as .cfclip; with high compression their video is re-encoded to AV1 in the
     // background (much smaller), otherwise it is kept as recorded.
     bool highCompression = false;
+    bool newUi = false;      // optional new interface; the classic one stays the default
+    bool newUiIntro = false; // its presentation has been shown
     QJsonObject profiles;
     static Settings defaults();
     static Settings fromJson(const QJsonObject &o);

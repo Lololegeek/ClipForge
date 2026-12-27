@@ -23,13 +23,21 @@ void Controller::connectPacker() {
     });
     connect(&packer_, &ClipPacker::exported, this, [this](QString clip, QString mp4) {
         lastExport_ = mp4;
+        if (copyWhenExported_.remove(clip)) {
+            copyFile(mp4);
+            emit changed();
+            return;
+        }
         jobs_.import(mp4, library_.gameOf(clip));
         notify("Export MP4 terminé : " + QFileInfo(mp4).fileName() + " (cliquez pour l'ouvrir)");
         notifyClip_ = mp4;
         emit changed();
     });
     connect(&packer_, &ClipPacker::exportFailed, this,
-            [this](QString, QString message) { notify(message, true); });
+            [this](QString clip, QString message) {
+                copyWhenExported_.remove(clip);
+                notify(message, true);
+            });
 }
 
 void Controller::packWhenReady(const QString &path, const QString &game, int attempt) {
@@ -68,7 +76,7 @@ void Controller::clipPacked(const QString &source, const QString &archive, qint6
         // One decimal: an AV1 clip is often under 1 Mo, which rounded to "0 Mo".
         const QLocale fr(QLocale::French);
         notify(QString("Clip compressé : %1 Mo → %2 Mo")
-                   .arg(fr.toString(before / 1048576.0, 'f', 1), fr.toString(after / 1048576.0, 'f', 1)));
+                   .arg(fr.toString(before / 1048576.0, 'f', 1), fr.toString(after / 1048576.0, 'f', 1)), false, false);
     }
     emit changed();
 }

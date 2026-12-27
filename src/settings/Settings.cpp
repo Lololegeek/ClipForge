@@ -57,6 +57,8 @@ QJsonObject Settings::json() const {
     STR(discordPresence);
     STR(gameFolders);
     STR(highCompression);
+    STR(newUi);
+    STR(newUiIntro);
     STR(profiles);
 #undef STR
     return o;
@@ -110,6 +112,8 @@ Settings Settings::fromJson(const QJsonObject &o) {
     B(onboarded);
     B(gameFolders);
     B(highCompression);
+    B(newUi);
+    B(newUiIntro);
     if (o.contains("profiles"))
         s.profiles = o["profiles"].toObject();
     if (o["systemVolume"].isDouble())
@@ -167,7 +171,8 @@ const QStringList &Settings::appKeys() {
         "clips",       "temporary",      "closeToTray", "autoCapture",     "startMinimized", "gameOverlay",
         "autoUpdate",  "alwaysReplay",   "onboarded",   "profiles",        "cleanupGB",      "cleanupDays",
         "saveKey",     "markerKey",      "micKey",      "pushToTalk",      "saveSound",      "fileTemplate",
-        "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression"};
+        "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression",
+        "newUi",       "newUiIntro"};
     return k;
 }
 Settings Settings::load(const QString &p) {
@@ -225,10 +230,12 @@ void Settings::repair() {
         micVolume = d.micVolume;
     if (!validate().isEmpty()) {
         auto keep = profiles;
-        const bool seen = onboarded;
+        const bool seen = onboarded, next = newUi, intro = newUiIntro;
         *this = d;
         profiles = keep;
         onboarded = seen;
+        newUi = next;
+        newUiIntro = intro;
     }
 }
 bool Settings::save(const QString &p, QString *error) const {

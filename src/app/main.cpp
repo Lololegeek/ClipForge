@@ -1,4 +1,5 @@
 #include "Controller.h"
+#include "UiScript.h"
 #include "platform/FileAssociation.h"
 #include "platform/LaunchRequest.h"
 #include "playback/PlaybackAudio.h"
@@ -225,6 +226,8 @@ int main(int argc, char **argv) {
                 QTimer::singleShot(3000, &app, &QApplication::quit);
             }
         }
+        if (args.contains("--ui-script") && !cf::playUiScript(window, argument("--ui-script", {}), data))
+            qCritical("The interface script cannot be read");
         if (args.contains("--ui-test")) {
             for (int page = 0; page < 6; ++page) {
                 QTimer::singleShot(1200 + page * 4000, &app, [window, page, &controller] {
@@ -263,7 +266,10 @@ int main(int argc, char **argv) {
             QTimer::singleShot(11000,&app,&QApplication::quit);
         }
         const bool uiOnly =
-            args.contains("--ui-test") || args.contains("--editor-test") || args.contains("--screenshot");
+            args.contains("--ui-test") || args.contains("--editor-test") || args.contains("--screenshot") ||
+            args.contains("--ui-script");
+        if (!test && !uiOnly) // the presentation of the new interface never covers a test
+            window->setProperty("introAllowed", true);
         // Installed copies keep the .cfclip association pointing at this ClipForge.exe: an in-app update
         // replaces the files without running the installer that writes it. The portable ZIP stays unregistered.
         if (!test && !uiOnly && QFile::exists(dir + "/unins000.exe") &&

@@ -31,7 +31,7 @@ add_library(clipforge_core STATIC
  src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h
  src/platform/LaunchRequest.cpp src/platform/LaunchRequest.h src/platform/FileAssociation.cpp src/platform/FileAssociation.h
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
- src/library/ClipModel.cpp src/library/ClipModel.h
+ src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
  src/export/ClipPacker.cpp src/export/ClipPacker.h
  src/editor/EditProject.cpp src/editor/EditProject.h
@@ -40,7 +40,8 @@ add_library(clipforge_core STATIC
 target_include_directories(clipforge_core PUBLIC src)
 target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 advapi32 psapi ole32 version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
- src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp)
+ src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp
+ src/app/UiScript.cpp src/app/UiScript.h)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
@@ -53,9 +54,12 @@ set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
   OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/assets/ClipForge.ico")
 target_sources(ClipForge PRIVATE "${CMAKE_BINARY_DIR}/windows.rc")
 target_link_libraries(ClipForge PRIVATE clipforge_core Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Network dbghelp)
+# The new interface (Paramètres > Nouvelle interface) is made of many small files: every one of them is shipped.
+file(GLOB_RECURSE CLIPFORGE_NEXT_UI RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ui/next/*.qml ui/next/*.js ui/next/*.svg)
 qt_add_resources(ClipForge ui PREFIX "/" FILES
+ ${CLIPFORGE_NEXT_UI} ui/shell/ClassicShell.qml
  ui/App.qml ui/theme/Theme.qml ui/theme/qmldir
- ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml
+ ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml
  ui/pages/HomePage.qml ui/pages/ClipsPage.qml ui/pages/RecordPage.qml
  ui/pages/EditorPage.qml ui/pages/GamesPage.qml ui/pages/SettingsPage.qml
  assets/icons/home.svg assets/icons/clips.svg assets/icons/record.svg

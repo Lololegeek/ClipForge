@@ -64,8 +64,21 @@ class ClipModel : public QAbstractListModel {
     // The library row of a file, whatever the search filter shows; empty when the file is not in the library.
     // Windows paths ignore case and both slashes.
     QVariantMap byPath(const QString &path) const;
+    // ----- Library browser of the new interface (ClipBrowser.cpp): independent of the filter above. -----
+    // game: "*" for every game, "" for clips without one. order: created, duration, size or name.
+    // Each clip is its row with `markers` as a list of seconds and `missing`.
+    Q_INVOKABLE QVariantList browse(QString search, QString game, bool favorites, QString order = "created") const;
+    // The same clips by play session, newest first (see groupSessions).
+    Q_INVOKABLE QVariantList sessions(QString search, QString game, bool favorites) const;
+    Q_INVOKABLE QVariantMap byId(int id) const;
+    // {count, favorites, bytes} over the whole library.
+    Q_INVOKABLE QVariantMap totals() const;
+    Q_INVOKABLE bool setMarkers(int id, QVariantList seconds);
+    // A sorted clip has been kept or opened: the quick sort does not propose it again.
+    Q_INVOKABLE bool markSorted(QVariantList ids);
   signals:
     void countChanged();
+    void edited(); // any clip was added, changed or removed, whether or not the filtered list shows it
     void failure(QString message);
 
   private:
@@ -76,6 +89,7 @@ class ClipModel : public QAbstractListModel {
     int total_ = 0;
     QString where() const;
     QString pattern() const;
+    static QString likePattern(QString search);
     int rowOf(int id) const;
     void patch(int row, const QVariantMap &values, const QList<int> &roles);
 };

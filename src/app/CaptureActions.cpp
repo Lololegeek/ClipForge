@@ -136,7 +136,7 @@ void Controller::clipSaved(QString p) {
         MessageBeep(MB_OK);
     // OBS writes an MP4 that becomes a .cfclip a few seconds later: announce the name the clip keeps.
     const QString shown = QFileInfo(test_ ? p : archive::archivePathFor(p)).fileName();
-    notify("Clip sauvegardé : " + shown + " (cliquez pour l'ouvrir)");
+    notify("Clip sauvegardé : " + shown + " (cliquez pour l'ouvrir)", false, false); // clipReady() follows
     notifyClip_ = p;
     toast("Clip sauvegardé", shown, Overlay::Success);
     if (clip.keep > 0) {
@@ -154,11 +154,17 @@ void Controller::clipImported(QVariantMap data) {
         return; // an original already replaced by its .cfclip, found again by a scan before Windows freed it
     if (discordQueue_.remove(QFileInfo(data["path"].toString()).absoluteFilePath()))
         autoDiscord(data);
-    if (packQueue_.remove(imported)) // after autoDiscord, which may still be reading the MP4
+    const bool justSaved = packQueue_.remove(imported);
+    if (justSaved) // after autoDiscord, which may still be reading the MP4
         packWhenReady(imported, data["game"].toString());
     const auto it = clipMarkers_.find(QFileInfo(data["path"].toString()).absoluteFilePath());
+    auto announce = [&] {
+        if (justSaved)
+            emit clipReady(library_.byPath(imported)["id"].toInt());
+    };
     if (it == clipMarkers_.end()) {
         library_.upsert(data);
+        announce();
         return;
     }
     // Markers were measured back from the key press, which is the end of the saved file.
@@ -173,6 +179,7 @@ void Controller::clipImported(QVariantMap data) {
     if (!markers.isEmpty())
         data["markers"] = QString::fromUtf8(QJsonDocument(markers).toJson(QJsonDocument::Compact));
     library_.upsert(data);
+    announce();
     cleanupLibrary();
 }
 void Controller::addMarker() {
@@ -249,12 +256,22 @@ void Controller::useSettings(const Settings &next, const QString &why) {
     }
 }
 bool Controller::apply(QVariantMap v) {
+    return save(Settings::fromJson(QJsonObject::fromVariantMap(v)), false);
+}
+bool Controller::update(QVariantMap changes) {
+    auto o = stored().json();
+    for (auto it = changes.cbegin(); it != changes.cend(); ++it)
+        o[it.key()] = QJsonValue::fromVariant(it.value());
+    return save(Settings::fromJson(o), true);
+}
+bool Controller::save(const Settings &saved, bool quiet) {
     const bool running = state_ == "Buffering" || state_ == "Recording";
-    if (!running && state_ != "Idle" && state_ != "Error") {
+    // While the capture starts or saves, only settings that leave it alone can change.
+    if (!running && state_ != "Idle" && state_ != "Error" && (!quiet || captureKey(saved) != captureKey(stored()))) {
         notify("Patientez un instant : la capture est occupée (démarrage ou sauvegarde).", true);
         return false;
     }
-    auto saved = Settings::fromJson(QJsonObject::fromVariantMap(v));
+    const bool captureChanged = captureKey(saved) != captureKey(stored());
     QString e;
     if (!saved.save(data_ + "/settings.json", &e)) {
         notify(e, true);
@@ -272,7 +289,7 @@ bool Controller::apply(QVariantMap v) {
     QTimer::singleShot(0, this, &Controller::updateTrayState);
     if (!e.isEmpty())
         notify(e, true);
-    else
+    else if (!quiet)
         notify("Réglages enregistrés.");
     if (micChanged && running) {
         pttTimer_.stop();
@@ -288,7 +305,7 @@ bool Controller::apply(QVariantMap v) {
         return true;
     }
     // Idle/Error: bring the replay straight back with the new values.
-    if (!running && settings_.alwaysReplay && !test_ && !uiOnly_)
+    if (!running && (!quiet || captureChanged) && settings_.alwaysReplay && !test_ && !uiOnly_)
         QTimer::singleShot(150, this, &Controller::start);
     return true;
 }
