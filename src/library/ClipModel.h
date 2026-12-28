@@ -22,7 +22,8 @@ class ClipModel : public QAbstractListModel {
         Favorite,
         Tags,
         Missing,
-        Markers
+        Markers,
+        Kills
     };
     explicit ClipModel(QString database, QObject *p = nullptr);
     ~ClipModel();
@@ -34,7 +35,8 @@ class ClipModel : public QAbstractListModel {
     int count() const;
     bool isOpen() const;
     QString error() const;
-    Q_INVOKABLE void filter(QString search, QString order = "created", bool favorites = false);
+    // order: created, duration, size, name or kills. minKills: 0 for every clip.
+    Q_INVOKABLE void filter(QString search, QString order = "created", bool favorites = false, int minKills = 0);
     Q_INVOKABLE void filterGame(QString game);
     QString gameFilter() const {
         return game_;
@@ -64,8 +66,21 @@ class ClipModel : public QAbstractListModel {
     // The library row of a file, whatever the search filter shows; empty when the file is not in the library.
     // Windows paths ignore case and both slashes.
     QVariantMap byPath(const QString &path) const;
+    // ----- Library browser of the new interface (ClipBrowser.cpp): independent of the filter above. -----
+    // game: "*" for every game, "" for clips without one. order and minKills: see filter().
+    // Each clip is its row with `markers` and `kills` as lists of seconds and `missing`.
+    Q_INVOKABLE QVariantList browse(QString search, QString game, bool favorites, QString order = "created", int minKills = 0) const;
+    // The same clips by play session, newest first (see groupSessions).
+    Q_INVOKABLE QVariantList sessions(QString search, QString game, bool favorites, int minKills = 0) const;
+    Q_INVOKABLE QVariantMap byId(int id) const;
+    // {count, favorites, bytes, kills} (kills: clips with at least one) over the whole library.
+    Q_INVOKABLE QVariantMap totals() const;
+    Q_INVOKABLE bool setMarkers(int id, QVariantList seconds);
+    // A sorted clip has been kept or opened: the quick sort does not propose it again.
+    Q_INVOKABLE bool markSorted(QVariantList ids);
   signals:
     void countChanged();
+    void edited(); // any clip was added, changed or removed, whether or not the filtered list shows it
     void failure(QString message);
 
   private:
@@ -73,9 +88,14 @@ class ClipModel : public QAbstractListModel {
     QVector<QVariantMap> rows_;
     QString search_, order_ = "created", game_;
     bool favorites_ = false;
+    int minKills_ = 0;
     int total_ = 0;
     QString where() const;
     QString pattern() const;
+    static QString likePattern(QString search);
+    // SQL: kills of a clip, and the end of a query that sorts clips.
+    static const QString kKillCount;
+    static QString orderBy(const QString &order);
     int rowOf(int id) const;
     void patch(int row, const QVariantMap &values, const QList<int> &roles);
 };

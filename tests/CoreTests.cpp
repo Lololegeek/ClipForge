@@ -3,6 +3,8 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
 #include "library/ClipModel.h"
+#include "library/ClipPreviews.h"
+#include "library/Sessions.h"
 #include "archive/ClipArchive.h"
 #include "platform/FileAssociation.h"
 #include "platform/LaunchRequest.h"
@@ -11,12 +13,16 @@
 #include "export/SlideshowExport.h"
 #include "SyntheticMedia.h"
 #include <QFile>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
 #include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <QtTest>
 #include <windows.h>
 class CoreTests : public QObject {
@@ -472,6 +478,301 @@ class CoreTests : public QObject {
             QVERIFY(model.remove(model.get(0)["id"].toInt()));
             QCOMPARE(model.count(), 0);
         }
+    }
+    // ----- New interface: library browser, play sessions, clip previews -----
+    void clipsGroupIntoSessions() {
+        auto clip = [](const char *at, const char *game, int size, int sorted) {
+            return QVariant(QVariantMap{{"created", at}, {"game", game}, {"size", size}, {"sorted", sorted}});
+        };
+        QVERIFY(cf::groupSessions({}).isEmpty());
+        // Newest first, as browse() returns them. 60 minutes still belongs together, one more second does not.
+        const auto out = cf::groupSessions({clip("2026-12-27T23:00:00.000", "Valorant", 10, 0),
+                                            clip("2026-12-27T22:00:00.000", "Valorant", 5, 1),
+                                            clip("2026-12-27T20:59:59.000", "Valorant", 7, 0),
+                                            clip("2026-12-27T20:50:00.000", "Fortnite", 1, 0),
+                                            clip("2026-12-27T20:45:00.000", "Valorant", 2, 0)});
+        QCOMPARE(out.size(), 4);
+        const auto first = out[0].toMap();
+        QCOMPARE(first["game"].toString(), QString("Valorant"));
+        QCOMPARE(first["start"].toString(), QString("2026-12-27T22:00:00.000")); // the oldest clip
+        QCOMPARE(first["end"].toString(), QString("2026-12-27T23:00:00.000"));
+        QCOMPARE(first["bytes"].toLongLong(), 15);
+        QCOMPARE(first["unsorted"].toInt(), 1);
+        QCOMPARE(first["clips"].toList().size(), 2);
+        QCOMPARE(out[1].toMap()["bytes"].toLongLong(), 7); // the totals start again with each session
+        QCOMPARE(out[2].toMap()["game"].toString(), QString("Fortnite"));
+        QCOMPARE(out[3].toMap()["clips"].toList().size(), 1);
+        // The gap is counted from the previous clip, not from the start of the session.
+        QCOMPARE(cf::groupSessions({clip("2026-12-27T23:00:00", "A", 1, 0), clip("2026-12-27T22:10:00", "A", 1, 0),
+                                    clip("2026-12-27T21:20:00", "A", 1, 0)})
+                     .size(),
+                 1);
+        QCOMPARE(cf::groupSessions({clip("2026-12-27T23:00:00", "A", 1, 0), clip("2026-12-27T22:50:00", "A", 1, 0)}, 5)
+                     .size(),
+                 2);
+        // An unreadable date never joins another clip, and loses none.
+        QCOMPARE(cf::groupSessions({clip("2026-12-27T23:00:00", "A", 1, 0), clip("?", "A", 1, 0), clip("?", "A", 1, 0)})
+                     .size(),
+                 3);
+    }
+    void clipsByKills() {
+        QTemporaryDir d;
+        cf::ClipModel model(d.filePath("library.sqlite"));
+        auto add = [&](const char *name, const char *at, const char *kills) {
+            const QString path = d.filePath(QString(name) + ".mp4");
+            model.upsert({{"path", path}, {"name", name}, {"game", "TF2"}, {"duration", 30}, {"size", 1}, {"created", at}, {"kills", kills}});
+            return model.byPath(path)["id"].toInt();
+        };
+        const int none = add("none", "2026-12-28T23:00:00.000", "");
+        const int one = add("one", "2026-12-28T22:00:00.000", "[4.5]");
+        const int three = add("three", "2026-12-28T21:00:00.000", "[1,2.25,9]");
+        const int oneOlder = add("older", "2026-12-28T20:00:00.000", "[7]");
+        auto browsed = [&](const char *order, int minKills) {
+            QList<int> out;
+            for (const auto &c : model.browse("", "*", false, order, minKills))
+                out << c.toMap()["id"].toInt();
+            return out;
+        };
+        QCOMPARE(browsed("kills", 0), (QList<int>{three, one, oneOlder, none}));
+        QCOMPARE(browsed("created", 1), (QList<int>{one, three, oneOlder}));
+        QCOMPARE(browsed("kills", 3), (QList<int>{three}));
+        QVERIFY(browsed("kills", 4).isEmpty());
+        QCOMPARE(model.sessions("", "*", false, 3).size(), 1);
+        QCOMPARE(model.totals()["kills"].toInt(), 3);
+        QCOMPARE(model.byId(three)["kills"].toList(), (QVariantList{1.0, 2.25, 9.0}));
+        // The list of the classic page.
+        model.filter("", "kills", false, 1);
+        QCOMPARE(model.count(), 3);
+        QCOMPARE(model.get(0)["id"].toInt(), three);
+        QCOMPARE(model.data(model.index(0), cf::ClipModel::Kills).toList().size(), 3);
+        model.filter("", "id; DROP TABLE clips");
+        QCOMPARE(model.count(), 4);
+        QCOMPARE(model.get(0)["id"].toInt(), none);
+        // Reading the file again without its moments keeps them.
+        add("three", "2026-12-28T21:00:00.000", "");
+        QCOMPARE(model.byId(three)["kills"].toList().size(), 3);
+    }
+    void libraryBrowser() {
+        QTemporaryDir d;
+        QVERIFY(d.isValid());
+        cf::ClipModel model(d.filePath("library.sqlite"));
+        QVERIFY(model.isOpen());
+        QCOMPARE(model.totals()["count"].toInt(), 0);
+        QCOMPARE(model.totals()["bytes"].toLongLong(), 0);
+        QVERIFY(model.browse("", "*", false).isEmpty());
+        auto add = [&](const char *name, const char *game, double duration, qint64 size, const char *at, bool onDisk) {
+            const QString path = d.filePath(QString(name) + ".mp4");
+            if (onDisk) {
+                QFile f(path);
+                if (f.open(QIODevice::WriteOnly))
+                    f.write("x");
+            }
+            model.upsert({{"path", path}, {"name", name}, {"game", game}, {"duration", duration}, {"size", size},
+                          {"created", at}});
+            return model.byPath(path)["id"].toInt();
+        };
+        const int ace = add("Ace_100%", "Valorant", 30, 100, "2026-12-27T22:00:00.000", true);
+        const int bed = add("bed", "Fortnite", 10, 300, "2026-12-27T21:00:00.000", true);
+        const int menu = add("Menu", "", 20, 3000000000LL, "2026-12-26T21:00:00.000", false);
+        QVERIFY(ace && bed && menu);
+        auto ids = [](const QVariantList &clips) {
+            QList<int> out;
+            for (const auto &c : clips)
+                out << c.toMap()["id"].toInt();
+            return out;
+        };
+        QCOMPARE(ids(model.browse("", "*", false)), (QList<int>{ace, bed, menu}));
+        QCOMPARE(ids(model.browse("", "*", false, "duration")), (QList<int>{ace, menu, bed}));
+        QCOMPARE(ids(model.browse("", "*", false, "size")), (QList<int>{menu, bed, ace}));
+        QCOMPARE(ids(model.browse("", "*", false, "name")), (QList<int>{ace, bed, menu})); // whatever the case
+        // The order goes into the SQL text: anything unknown falls back to the date.
+        QCOMPARE(ids(model.browse("", "*", false, "id; DROP TABLE clips")), (QList<int>{ace, bed, menu}));
+        QCOMPARE(ids(model.browse("", "Fortnite", false)), (QList<int>{bed}));
+        QCOMPARE(ids(model.browse("", "", false)), (QList<int>{menu})); // clips without a game
+        QCOMPARE(ids(model.browse("", QString(), false)), (QList<int>{menu}));
+        QCOMPARE(ids(model.browse("  valo ", "*", false)), (QList<int>{ace})); // game names are searched too
+        QCOMPARE(ids(model.browse("0%", "*", false)), (QList<int>{ace}));      // % and _ are plain characters
+        QCOMPARE(ids(model.browse("e_1", "*", false)), (QList<int>{ace}));
+        QVERIFY(model.browse("b_d", "*", false).isEmpty());
+        QVERIFY(model.browse("!", "*", false).isEmpty());
+        QVERIFY(model.browse("' OR 1=1 --", "*", false).isEmpty());
+        // The filter of the classic page changes nothing here.
+        model.filter("nothing matches this");
+        QCOMPARE(model.browse("", "*", false).size(), 3);
+        QVERIFY(model.favorite(bed, true));
+        QCOMPARE(ids(model.browse("", "*", true)), (QList<int>{bed}));
+        QCOMPARE(model.byId(bed)["favorite"].typeId(), int(QMetaType::Bool));
+        QCOMPARE(model.byId(ace)["missing"].toBool(), false);
+        QCOMPARE(model.byId(menu)["missing"].toBool(), true);
+        QVERIFY(model.byId(9999).isEmpty());
+        const auto totals = model.totals();
+        QCOMPARE(totals["count"].toInt(), 3);
+        QCOMPARE(totals["favorites"].toInt(), 1);
+        QCOMPARE(totals["bytes"].toLongLong(), 3000000400LL);
+        QCOMPARE(model.sessions("", "*", false).size(), 3);
+        QCOMPARE(model.sessions("", "Valorant", false).size(), 1);
+    }
+    void markersAndSortedClips() {
+        QTemporaryDir d;
+        const QString db = d.filePath("library.sqlite");
+        int id = 0;
+        {
+            cf::ClipModel model(db);
+            model.upsert({{"path", d.filePath("a.mp4")}, {"name", "a"}, {"duration", 30.0}, {"size", 1},
+                          {"created", "2026-12-27T22:00:00.000"}, {"game", "Valorant"}});
+            id = model.get(0)["id"].toInt();
+            QSignalSpy edited(&model, &cf::ClipModel::edited);
+            QCOMPARE(model.byId(id)["markers"].toList().size(), 0);
+            QVERIFY(model.setMarkers(id, {12.5, 3.0, 7.25}));
+            QCOMPARE(edited.count(), 1);
+            QCOMPARE(model.byId(id)["markers"].toList(), (QVariantList{3.0, 7.25, 12.5}));
+            QCOMPARE(model.data(model.index(0), cf::ClipModel::Markers).toList().size(), 3); // the classic list too
+            QVERIFY(!model.setMarkers(9999, {1.0}));
+            QCOMPARE(edited.count(), 1);
+            // A clip hidden by the classic filter is still announced to the new interface.
+            model.filter("nothing matches this");
+            edited.clear();
+            QVERIFY(model.setMarkers(id, {}));
+            QVERIFY(edited.count() >= 1);
+            QCOMPARE(model.byId(id)["markers"].toList().size(), 0);
+
+            QCOMPARE(model.sessions("", "*", false)[0].toMap()["unsorted"].toInt(), 1);
+            edited.clear();
+            QVERIFY(model.markSorted({id, 9999}));
+            QCOMPARE(edited.count(), 1);
+            QVERIFY(!model.markSorted({id})); // already sorted: nothing to announce
+            QVERIFY(!model.markSorted({}));
+            QCOMPARE(edited.count(), 1);
+            QVERIFY(model.setMarkers(id, {4.0}));
+        }
+        // Both survive a restart, and a new import of the same file.
+        cf::ClipModel model(db);
+        QCOMPARE(model.sessions("", "*", false)[0].toMap()["unsorted"].toInt(), 0);
+        model.upsert({{"path", d.filePath("a.mp4")}, {"name", "a"}, {"duration", 30.0}, {"size", 2},
+                      {"created", "2026-12-27T22:00:00.000"}, {"game", "Valorant"}});
+        QCOMPARE(model.byId(id)["sorted"].toInt(), 1);
+        QCOMPARE(model.byId(id)["markers"].toList(), (QVariantList{4.0}));
+    }
+    void libraryFromTheClassicVersionOpens() {
+        QTemporaryDir d;
+        const QString path = d.filePath("library.sqlite");
+        {
+            // The database ClipForge 1.3 leaves: version 2, without the "sorted" column.
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "old");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("CREATE TABLE clips(id INTEGER PRIMARY KEY,path TEXT UNIQUE NOT NULL,name TEXT,thumbnail TEXT,"
+                           "duration REAL,size INTEGER,created TEXT,game TEXT DEFAULT '',favorite INTEGER DEFAULT 0,"
+                           "tags TEXT DEFAULT '',markers TEXT DEFAULT '')"));
+            QVERIFY(q.exec("INSERT INTO clips(path,name,duration,size,created,game,favorite,tags,markers) VALUES"
+                           "('C:/Clips/a.mp4','Ace',12,5,'2026-12-20T10:00:00.000','Valorant',1,'top','[1.5]')"));
+            QVERIFY(q.exec("PRAGMA user_version=2"));
+            q.finish();
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("old");
+        for (int launch = 0; launch < 2; ++launch) { // the second launch must not migrate again
+            cf::ClipModel model(path);
+            QCOMPARE(model.count(), 1);
+            const auto clip = model.browse("", "*", true).value(0).toMap();
+            QCOMPARE(clip["name"].toString(), QString("Ace"));
+            QCOMPARE(clip["tags"].toString(), QString("top"));
+            QCOMPARE(clip["markers"].toList(), (QVariantList{1.5}));
+            QCOMPARE(clip["sorted"].toInt(), launch);
+            QCOMPARE(model.markSorted({clip["id"]}), launch == 0);
+        }
+    }
+    void newInterfaceSettings() {
+        auto s = cf::Settings::defaults();
+        QVERIFY(!s.newUi); // the classic interface stays the default
+        QVERIFY(!s.newUiIntro);
+        s.newUi = s.newUiIntro = true;
+        const auto read = cf::Settings::fromJson(s.json());
+        QVERIFY(read.newUi && read.newUiIntro);
+        QVERIFY(cf::Settings::appKeys().contains("newUi") && cf::Settings::appKeys().contains("newUiIntro"));
+        // Two broken fields that repair() cannot fix one by one bring the defaults back, not the old interface.
+        s.width = 0;
+        s.height = 1080;
+        s.repair();
+        QVERIFY(s.validate().isEmpty());
+        QVERIFY(s.newUi && s.newUiIntro);
+        // The value of --ui-script is not a clip to open.
+        QCOMPARE(cf::parseLaunch({"ClipForge.exe", "--ui-script", "D:\\essai.mp4"}).action, cf::LaunchRequest::None);
+    }
+    void soundPeaks() {
+        using P = cf::ClipPreviews;
+        QVERIFY(P::peaksOf({}).isEmpty());
+        QVERIFY(P::peaksOf(QByteArray((P::kPeaks - 1) * 2, '\0')).isEmpty()); // too short to draw
+        const auto silence = P::peaksOf(QByteArray(P::kPeaks * 2, '\0'));
+        QCOMPARE(silence.size(), P::kPeaks);
+        QCOMPARE(silence[0].toDouble(), 0.0); // and no division by zero
+        // Quiet first half (a quarter of the loudest level), loud second half with the most negative sample.
+        QByteArray pcm;
+        for (int i = 0; i < P::kPeaks * 10; ++i) {
+            const qint16 v = i < P::kPeaks * 5 ? 8192 : -32768;
+            pcm.append(reinterpret_cast<const char *>(&v), 2);
+        }
+        const auto peaks = P::peaksOf(pcm + 'x'); // an odd last byte is ignored
+        QCOMPARE(peaks.size(), P::kPeaks);
+        QCOMPARE(peaks.first().toDouble(), 0.5); // square root of 1/4
+        QCOMPARE(peaks[P::kPeaks / 2 - 1].toDouble(), 0.5);
+        QCOMPARE(peaks[P::kPeaks / 2].toDouble(), 1.0);
+        QCOMPARE(peaks.last().toDouble(), 1.0);
+    }
+    void clipPreviews() {
+        const QString ffmpeg = cf::testmedia::tool("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg introuvable");
+        QTemporaryDir d;
+        const QString clip = d.filePath("replay.mp4"), broken = d.filePath("broken.mp4");
+        QProcess make;
+        make.start(ffmpeg, QStringList{"-v", "error", "-nostdin", "-y"}
+                               << cf::testmedia::inputs(QDir(d.path()), 320, 240, 30, 6)
+                               << "-c:v" << "libx264" << "-g" << "15" << "-c:a" << "aac" << clip);
+        QVERIFY(make.waitForFinished(60000));
+        QCOMPARE(make.exitCode(), 0);
+        QFile f(broken);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("not a video");
+        f.close();
+        const QString cache = d.filePath("previews");
+        {
+            cf::ClipPreviews previews(QFileInfo(ffmpeg).absolutePath(), cache);
+            QSignalSpy strips(&previews, &cf::ClipPreviews::stripReady), sounds(&previews, &cf::ClipPreviews::peaksReady);
+            QCOMPARE(previews.strip(clip, 0), QString());
+            QCOMPARE(previews.strip(d.filePath("none.mp4"), 6), QString());
+            QVERIFY(previews.peaks(d.filePath("none.mp4")).isEmpty());
+            QCOMPARE(previews.strip(broken, 6), QString()); // fails, and must not hold up the next ones
+            QCOMPARE(previews.strip(clip, 6), QString());
+            QVERIFY(previews.peaks(clip).isEmpty());
+            QTRY_COMPARE_WITH_TIMEOUT(strips.count(), 1, 60000);
+            QTRY_COMPARE_WITH_TIMEOUT(sounds.count(), 1, 60000);
+            QCOMPARE(strips[0][0].toString(), clip);
+            const QImage sheet(QUrl(strips[0][1].toString()).toLocalFile());
+            QCOMPARE(sheet.size(), QSize(320 * cf::ClipPreviews::kColumns, 180 * cf::ClipPreviews::kRows));
+            // Every cell holds a picture: a gradient, never a flat black square.
+            for (int i = 0; i < cf::ClipPreviews::kFrames; ++i) {
+                const int x = i % cf::ClipPreviews::kColumns * 320, y = i / cf::ClipPreviews::kColumns * 180;
+                int low = 255, high = 0;
+                for (int k = 10; k < 310; k += 10) {
+                    const int g = qGray(sheet.pixel(x + k, y + 90));
+                    low = std::min(low, g);
+                    high = std::max(high, g);
+                }
+                QVERIFY2(high - low > 60, qPrintable(QString("cell %1: %2 to %3").arg(i).arg(low).arg(high)));
+            }
+            QCOMPARE(sounds[0][1].toList().size(), cf::ClipPreviews::kPeaks);
+            QCOMPARE(previews.peaks(clip).size(), cf::ClipPreviews::kPeaks); // known now: answered at once
+            QCOMPARE(previews.strip(clip, 6), strips[0][1].toString());
+            QCOMPARE(previews.strip(broken, 6), QString());
+            QVERIFY(!strips.wait(500)); // the unreadable clip is not tried again
+        }
+        // The sheet is found again after a restart, until the clip changes.
+        cf::ClipPreviews previews(QFileInfo(ffmpeg).absolutePath(), cache);
+        QVERIFY(!previews.strip(clip, 6).isEmpty());
+        QVERIFY(QFile::resize(clip, QFileInfo(clip).size() - 1));
+        QCOMPARE(previews.strip(clip, 6), QString());
     }
 };
 QTEST_GUILESS_MAIN(CoreTests)

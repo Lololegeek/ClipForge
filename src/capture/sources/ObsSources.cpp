@@ -97,6 +97,8 @@ void ObsEngine::start(Settings s) {
                 obs_properties_destroy(props);
             }
             obs_data_set_int(data, "method", wgc ? 2 : 1);
+            // Black picture otherwise on an HDR monitor, as for the display above.
+            obs_data_set_bool(data, "force_sdr", true);
             captureMethod_ =
                 wgc ? "Fenêtre · Windows Graphics Capture" : "Fenêtre · BitBlt (repli WGC indisponible)";
         } else {

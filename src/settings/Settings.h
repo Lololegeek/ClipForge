@@ -25,6 +25,12 @@ struct Settings {
     // New clips are stored as .cfclip; with high compression their video is re-encoded to AV1 in the
     // background (much smaller), otherwise it is kept as recorded.
     bool highCompression = false;
+    // Kill detection: moments shown on the clips, and clips taken by themselves.
+    bool killDetection = true, killAutoClip = false;
+    QString playerNames; // names of the user in their games, separated by commas
+    int killMinimum = 1, killBefore = 10, killAfter = 6; // kills for a clip, seconds kept around them
+    bool newUi = false;      // optional new interface; the classic one stays the default
+    bool newUiIntro = false; // its presentation has been shown
     QJsonObject profiles;
     static Settings defaults();
     static Settings fromJson(const QJsonObject &o);

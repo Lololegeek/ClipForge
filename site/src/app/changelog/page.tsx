@@ -10,6 +10,29 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.4.0",
+    date: "28 décembre 2026",
+    summary: "Tes kills repérés dans chaque clip, et une nouvelle interface à essayer quand tu veux.",
+    changes: [
+      "Nouveau : tes kills sont repérés pendant la partie et affichés en rouge sur la barre de lecture du clip. N et Maj+N sautent de l’un à l’autre.",
+      "Nouveau : ClipForge peut garder un clip tout seul à chaque kill. Les kills rapprochés vont dans le même clip, et tu choisis à partir de combien. À activer dans Paramètres > Kills.",
+      "Nouveau : le nombre de kills s’affiche sur chaque clip, avec un tri et un filtre.",
+      "Détection prévue pour 19 jeux ou séries, dont League of Legends, Counter-Strike 2, Dota 2, Valorant, Fortnite, Apex Legends, Overwatch 2 et Minecraft. Pour certains, il faut indiquer ton pseudo. Rien n’est lu dans la mémoire du jeu.",
+      "Cette détection est toute nouvelle et a surtout été testée avec des parties simulées : si un jeu rate des kills, dis-le-nous sur GitHub.",
+      "Nouveau : une nouvelle interface, à activer dans Paramètres. L’ancienne reste celle par défaut et tu peux y revenir à tout moment. Une présentation animée te la montre après la mise à jour.",
+      "Nouveau : tes clips sont rangés par partie, et passer la souris sur un clip le parcourt sans l’ouvrir.",
+      "Nouveau : trie une partie au clavier (jeter, favori ou garder). Rien n’est supprimé avant ta validation.",
+      "Nouveau : l’éditeur coupe directement sur les images de la vidéo. Un passage retiré peut être remis, et le cadre passe en 9:16, 1:1 ou libre.",
+      "Nouveau : export en un clic pour Discord, YouTube, le format vertical, GIF ou WebP.",
+      "Nouveau : Ctrl+K trouve un clip, une action ou un réglage.",
+      "Correction : la capture d’une fenêtre n’est plus noire sur un écran HDR.",
+      "Correction : l’interface ne se bloque plus une seconde à la lecture du premier clip.",
+      "Correction : un clip est reconnu même si son dossier contient des accents et que la casse du chemin diffère.",
+      "Correction : les dates des clips s’affichent en français.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.4.0",
+  },
+  {
     version: "1.3.0",
     date: "20 décembre 2026",
     summary: "Les clips .cfclip s’ouvrent et s’exportent directement depuis l’Explorateur Windows.",

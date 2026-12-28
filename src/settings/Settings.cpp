@@ -57,6 +57,14 @@ QJsonObject Settings::json() const {
     STR(discordPresence);
     STR(gameFolders);
     STR(highCompression);
+    STR(killDetection);
+    STR(killAutoClip);
+    STR(playerNames);
+    STR(killMinimum);
+    STR(killBefore);
+    STR(killAfter);
+    STR(newUi);
+    STR(newUiIntro);
     STR(profiles);
 #undef STR
     return o;
@@ -76,6 +84,7 @@ Settings Settings::fromJson(const QJsonObject &o) {
     S(temporary);
     S(fileTemplate);
     S(discordWebhook);
+    S(playerNames);
     S(mode);
     S(target);
     S(codec);
@@ -95,6 +104,9 @@ Settings Settings::fromJson(const QJsonObject &o) {
     I(clipSeconds);
     I(cleanupGB);
     I(cleanupDays);
+    I(killMinimum);
+    I(killBefore);
+    I(killAfter);
     B(separateTracks);
     B(pushToTalk);
     B(saveSound);
@@ -110,6 +122,10 @@ Settings Settings::fromJson(const QJsonObject &o) {
     B(onboarded);
     B(gameFolders);
     B(highCompression);
+    B(killDetection);
+    B(killAutoClip);
+    B(newUi);
+    B(newUiIntro);
     if (o.contains("profiles"))
         s.profiles = o["profiles"].toObject();
     if (o["systemVolume"].isDouble())
@@ -153,6 +169,8 @@ QString Settings::validate() const {
         return "La durée du clip court doit tenir dans le tampon (5 s minimum).";
     if (cleanupGB < 0 || cleanupGB > 100000 || cleanupDays < 0 || cleanupDays > 3650)
         return "Nettoyage : 0 à 100000 Go, 0 à 3650 jours.";
+    if (killMinimum < 1 || killMinimum > 5 || killBefore < 3 || killBefore > 60 || killAfter < 2 || killAfter > 30)
+        return "Clips de kills : 1 à 5 kills, 3 à 60 s avant, 2 à 30 s après.";
     if (!std::isfinite(systemVolume) || !std::isfinite(micVolume) || systemVolume < 0 || systemVolume > 2 ||
         micVolume < 0 || micVolume > 2)
         return "Volumes invalides.";
@@ -167,7 +185,9 @@ const QStringList &Settings::appKeys() {
         "clips",       "temporary",      "closeToTray", "autoCapture",     "startMinimized", "gameOverlay",
         "autoUpdate",  "alwaysReplay",   "onboarded",   "profiles",        "cleanupGB",      "cleanupDays",
         "saveKey",     "markerKey",      "micKey",      "pushToTalk",      "saveSound",      "fileTemplate",
-        "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression"};
+        "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression",
+        "killDetection", "killAutoClip", "playerNames", "killMinimum", "killBefore", "killAfter",
+        "newUi",       "newUiIntro"};
     return k;
 }
 Settings Settings::load(const QString &p) {
@@ -219,16 +239,24 @@ void Settings::repair() {
         cleanupGB = 0;
     if (cleanupDays < 0 || cleanupDays > 3650)
         cleanupDays = 0;
+    if (killMinimum < 1 || killMinimum > 5)
+        killMinimum = d.killMinimum;
+    if (killBefore < 3 || killBefore > 60)
+        killBefore = d.killBefore;
+    if (killAfter < 2 || killAfter > 30)
+        killAfter = d.killAfter;
     if (!std::isfinite(systemVolume) || systemVolume < 0 || systemVolume > 2)
         systemVolume = d.systemVolume;
     if (!std::isfinite(micVolume) || micVolume < 0 || micVolume > 2)
         micVolume = d.micVolume;
     if (!validate().isEmpty()) {
         auto keep = profiles;
-        const bool seen = onboarded;
+        const bool seen = onboarded, next = newUi, intro = newUiIntro;
         *this = d;
         profiles = keep;
         onboarded = seen;
+        newUi = next;
+        newUiIntro = intro;
     }
 }
 bool Settings::save(const QString &p, QString *error) const {

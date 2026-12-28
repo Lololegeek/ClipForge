@@ -1,0 +1,44 @@
+# Played by scripts/test_interface.ps1 on the packaged application (--ui-script): what the new interface asks the
+# controller. Library: Alpha.mp4 (4 s) and Beta.cfclip. Every "eval" must give true.
+10000 eval clipLibrary.browse("", "*", false, "name").map(c => c.name).join() === "Alpha,Beta"
+100 eval ["Idle", "Error"].includes(appController.state)
+
+# openClipId: opens the clip, marks it as sorted; an unknown id changes nothing
+100 eval (appController.openClipId(clipLibrary.browse("Alpha", "*", false)[0].id), appController.selected.name === "Alpha" && window.page === 3)
+100 eval appController.segments.length === 1 && Math.abs(appController.segments[0].out - 4) < 0.2
+100 eval clipLibrary.byId(appController.selected.id).sorted === 1 && clipLibrary.browse("Beta", "*", false)[0].sorted === 0
+100 eval (appController.openClipId(9999), appController.selected.name === "Alpha")
+
+# setSegments: one undo step; anything invalid is refused as a whole
+100 eval appController.setSegments([{ in: 0, out: 1 }, { in: 2, out: 3, speed: 2 }])
+100 eval appController.segments.length === 2 && appController.segments[0].speed === 1 && appController.segments[1].speed === 2
+100 eval [[{ in: 0, out: 99 }], [{ in: 2, out: 1 }], [{ in: -1, out: 1 }], [{ in: 0, out: 1, speed: 5 }], [{ in: 0, out: 1 }, { in: 1, out: 1 }], []].every(s => !appController.setSegments(s))
+100 eval !appController.setSegments(Array.from({ length: 129 }, () => ({ in: 0, out: 1 }))) && appController.segments.length === 2
+100 eval (appController.undo(), appController.segments.length === 1 && !appController.canUndo)
+100 eval (appController.redo(), appController.segments.length === 2)
+100 eval (appController.openClipId(appController.selected.id), appController.segments.length === 2)
+
+# renameSelected: the players release the file first; the montage and its history follow the new name
+100 eval (window.page = 0) === 0
+2500 eval !appController.renameSelected("Alpha") && !appController.renameSelected("  ") && !appController.renameSelected("a/b")
+100 eval appController.renameSelected("Alpha 2")
+100 eval appController.selected.name === "Alpha 2" && appController.selected.path.endsWith("/Alpha 2.mp4") && appController.segments.length === 2
+
+# update: changes only what it is given, and refuses an invalid value
+100 eval appController.update({ replaySeconds: 90 }) && appController.config.replaySeconds === 90 && appController.config.newUiIntro === true
+100 eval !appController.update({ fps: 59 }) && appController.config.fps !== 59 && appController.config.replaySeconds === 90
+
+# shareClip: straight to the Exports folder, one at a time, never twice under the same name, not a new clip
+100 eval (appController.shareClip({ format: "avi" }, ""), !appController.exportBusy)
+100 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Test" }, ""), appController.exportBusy)
+20 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Autre" }, ""), appController.message.startsWith("Un export est"))
+10000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Test.mp4")
+100 eval (appController.undo(), appController.shareClip({ format: "mp4", fps: 30, label: "Test" }, "copy"), appController.exportBusy)
+10000 eval appController.lastExport.endsWith("/Exports/Alpha 2 Test (2).mp4") && appController.message.startsWith("Fichier copi")
+100 eval clipLibrary.totals().count === 2
+
+# copyShareable: a .cfclip is turned into an MP4 first
+100 eval (appController.copyShareable("C:/absent.cfclip"), appController.message === "Fichier introuvable.")
+100 eval (appController.copyShareable(clipLibrary.browse("Beta", "*", false)[0].path), appController.message.startsWith("Pr"))
+12000 eval appController.message.startsWith("Fichier copi") && clipLibrary.totals().count === 2
+100 quit
