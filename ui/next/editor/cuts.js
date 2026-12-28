@@ -95,15 +95,19 @@ function shift(pieces, i, step) {
 function moveEdge(pieces, i, side, t) {
     const out = copy(pieces), p = out[i], end = pieces[pieces.length - 1].b;
     if (side === "start") {
-        const prev = out[i - 1];
-        p.a = Math.min(p.b - MIN, Math.max(prev ? prev.a + (prev.keep ? MIN : 0) : 0, t));
+        const prev = out[i - 1], first = prev ? prev.a + (prev.keep ? MIN : 0) : 0;
+        if (first > p.b - MIN) // no room: the edge would run over its neighbour
+            return { pieces: pieces, index: i };
+        p.a = Math.min(p.b - MIN, Math.max(first, t));
         if (prev)
             prev.b = p.a;
         else if (p.a > EPS)
             out.unshift({ a: 0, b: p.a, keep: false, speed: 1, rank: 0 });
     } else {
-        const next = out[i + 1];
-        p.b = Math.max(p.a + MIN, Math.min(next ? next.b - (next.keep ? MIN : 0) : end, t));
+        const next = out[i + 1], last = next ? next.b - (next.keep ? MIN : 0) : end;
+        if (last < p.a + MIN)
+            return { pieces: pieces, index: i };
+        p.b = Math.max(p.a + MIN, Math.min(last, t));
         if (next)
             next.a = p.b;
         else if (p.b < end - EPS)
