@@ -10,6 +10,20 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.4.1",
+    date: "28 décembre 2026",
+    summary: "Des couleurs justes sur les écrans HDR, et des kills bien mieux repérés.",
+    changes: [
+      "Correction : sur un écran HDR, les clips ne sont plus trop blancs. Les couleurs sont celles que tu vois en jeu.",
+      "Correction : les kills de Valorant sont maintenant reconnus. L’image trop blanche cachait ton pseudo dans la liste des éliminations.",
+      "La lecture des éliminations à l’écran rate beaucoup moins de lignes, dans tous les jeux concernés.",
+      "Correction : plusieurs kills d’affilée vont dans un seul clip, même avec un replay court.",
+      "Correction : un clip automatique garde le nom du jeu, même si tu changes de fenêtre juste après le kill.",
+      "Correction : un clip plus court que le replay est de nouveau rangé au format .cfclip.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.4.1",
+  },
+  {
     version: "1.4.0",
     date: "28 décembre 2026",
     summary: "Tes kills repérés dans chaque clip, et une nouvelle interface à essayer quand tu veux.",

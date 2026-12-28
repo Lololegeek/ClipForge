@@ -90,6 +90,8 @@ void ObsEngine::releasePipeline() {
 void ObsEngine::stats() {
     if (!initialized_)
         return;
+    if (replay_ && ++lightTicks_ % 10 == 0)
+        matchScreenLight();
     PROCESS_MEMORY_COUNTERS_EX pm{};
     pm.cb = sizeof(pm);
     GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pm), sizeof(pm));

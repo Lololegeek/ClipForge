@@ -107,7 +107,7 @@ bool ObsEngine::createOutputs(const QString &id) {
     obs_data_set_string(o, "format", "Replay %CCYY-%MM-%DD %hh-%mm-%ss");
     obs_data_set_string(o, "extension", "mp4");
     obs_data_set_bool(o, "allow_spaces", true);
-    obs_data_set_int(o, "max_time_sec", settings_.replaySeconds);
+    obs_data_set_int(o, "max_time_sec", settings_.bufferSeconds());
     obs_data_set_int(o, "max_size_mb", settings_.memoryMB);
     replay_ = obs_output_create("replay_buffer", "ClipForge replay", o, nullptr);
     obs_data_release(o);

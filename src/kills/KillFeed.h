@@ -19,6 +19,10 @@ class KillFeed {
     void clear() {
         seen_.clear();
     }
+    // The player has just killed: a line is waiting for its second look, or others may follow.
+    bool lively() const {
+        return !seen_.isEmpty();
+    }
     // Times of the kills confirmed by this scan (when they were first seen).
     QList<qint64> read(const QList<QList<TextWord>> &feeds, const QList<TextWord> &banner, qint64 at);
     // Words on the same line, left to right.

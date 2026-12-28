@@ -10,6 +10,7 @@ class KillBurst {
         int before = 10; // seconds kept before the first kill
         int after = 6;   // seconds without a new kill before the clip is taken
         int longest = 60; // length of the replay: the first kill must still be in it
+        int lag = 0;      // seconds a kill may take to be known: one more could already be on its way
     };
     struct Clip {
         double seconds;

@@ -8,7 +8,7 @@ void KillBurst::add(qint64 at) {
 std::optional<KillBurst::Clip> KillBurst::take(qint64 now) {
     if (kills_.isEmpty())
         return {};
-    const qint64 quiet = kills_.last() + rules_.after * 1000LL;
+    const qint64 quiet = kills_.last() + (rules_.after + rules_.lag) * 1000LL;
     const qint64 full = kills_.first() + std::max(1, rules_.longest - rules_.before) * 1000LL;
     if (now < std::min(quiet, full))
         return {};

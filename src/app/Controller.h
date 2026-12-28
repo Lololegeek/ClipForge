@@ -385,6 +385,9 @@ class Controller : public QObject {
     KillWatcher *kills_ = nullptr;
     QVector<qint64> killTimes_; // epoch ms of kills still inside the buffer
     KillBurst burst_;           // kills waiting for their automatic clip
+    qint64 lastClipAt_ = 0; // when the last clip was asked for
+    QString killClipGame() const;
+    QString killProgram_, killTitle_; // last supported game seen in front, and its name for the clips
     QTimer burstTimer_;
     void startKillWatch();
     void configureKills();
@@ -393,7 +396,7 @@ class Controller : public QObject {
     bool micMuted_ = false;
     QTimer pttTimer_;
     // title: what the overlay says instead of "Clip en cours…".
-    void requestClip(double seconds, const QString &title = {});
+    void requestClip(double seconds, const QString &title = {}, const QString &game = {});
     void clipSaved(QString path);
     QString organizeClipFile(const QString &path, const QString &gameName);
     QString currentGameName() const;

@@ -1,4 +1,6 @@
 #include "editor/EditProject.h"
+#include "archive/Packer.h"
+#include "archive/Packing.h"
 #include "export/MediaJobs.h"
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
@@ -367,10 +369,10 @@ class CoreTests : public QObject {
         QTemporaryDir d;
         const QString clip = d.filePath("replay.mp4");
         QProcess make;
-        // A keyframe every half second, so the tail can be cut without re-encoding.
+        // A keyframe every two seconds as in a replay: the cut falls between two of them.
         make.start(ffmpeg, QStringList{"-v", "error", "-nostdin", "-y"}
                                << cf::testmedia::inputs(QDir(d.path()), 320, 240, 30, 6)
-                               << "-c:v" << "libx264" << "-g" << "15" << "-c:a" << "aac" << clip);
+                               << "-c:v" << "libx264" << "-g" << "60" << "-c:a" << "aac" << clip);
         QVERIFY(make.waitForFinished(60000));
         QCOMPARE(make.exitCode(), 0);
         const qint64 fullSize = QFileInfo(clip).size();
@@ -378,11 +380,20 @@ class CoreTests : public QObject {
         cf::MediaJobs jobs(tools, d.filePath("cache"));
         QSignalSpy trimmed(&jobs, &cf::MediaJobs::trimmed);
         QSignalSpy failed(&jobs, &cf::MediaJobs::failure);
-        jobs.trimTail(clip, 2);
+        jobs.trimTail(clip, 2.7);
         QVERIFY(trimmed.wait(60000));
         QCOMPARE(failed.count(), 0);
         QVERIFY(QFileInfo(clip).size() > 0);
         QVERIFY(QFileInfo(clip).size() < fullSize);
+        // It must still be accepted as a .cfclip, which compares the lengths.
+        cf::archive::PackRequest pack;
+        pack.source = clip;
+        pack.destination = d.filePath("replay.cfclip");
+        pack.ffmpeg = ffmpeg;
+        pack.ffprobe = tools + "/ffprobe.exe";
+        pack.tempDir = d.filePath("packing");
+        const auto packed = cf::archive::packClip(pack);
+        QVERIFY2(packed.ok, qPrintable(packed.error));
         // Neither the shortened copy nor the set-aside original may be left behind.
         QCOMPARE(QDir(d.path()).entryList({".clipforge-*"}, QDir::Files | QDir::Hidden).size(), 0);
     }

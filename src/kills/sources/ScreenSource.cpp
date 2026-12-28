@@ -3,13 +3,18 @@
 namespace cf {
 namespace {
 constexpr int kInterval = 700; // ms between two looks; a line stays about 5 s
+constexpr int kSoon = 350;     // the same just after a kill, for the ones that follow it
 constexpr int kLost = 4000;    // ms after which a picture is no longer expected
 } // namespace
 ScreenSource::ScreenSource(QObject *parent) : KillSource(parent), reader_(new ScreenReader) {
     reader_->moveToThread(&thread_);
     connect(&thread_, &QThread::finished, reader_, &QObject::deleteLater);
     connect(reader_, &ScreenReader::killed, this, &KillSource::killed);
-    connect(reader_, &ScreenReader::done, this, [this] { busy_ = false; });
+    connect(reader_, &ScreenReader::done, this, [this](bool lively) {
+        busy_ = false;
+        if (const int next = lively ? kSoon : kInterval; timer_.interval() != next)
+            timer_.setInterval(next);
+    });
     thread_.setObjectName("Lecture des kills");
     timer_.setInterval(kInterval);
     connect(&timer_, &QTimer::timeout, this, &ScreenSource::ask);
@@ -26,7 +31,7 @@ void ScreenSource::setGame(const KillGame &game) {
 void ScreenSource::start() {
     if (!thread_.isRunning())
         thread_.start(QThread::LowPriority); // the game comes first
-    QMetaObject::invokeMethod(reader_, [reader = reader_, names = names_] { reader->reset(names); });
+    QMetaObject::invokeMethod(reader_, [reader = reader_, names = names_, white = game_.whiteText] { reader->reset(names, white); });
     busy_ = false;
     timer_.start();
 }
