@@ -12,6 +12,7 @@ Rectangle {
     function run(on) {
         if (!!appController.config.newUi === on || change.running)
             return;
+        console.info("interface: switching to", on ? "new" : "classic");
         wanted = on;
         change.start();
     }
@@ -25,6 +26,6 @@ Rectangle {
         ScriptAction { script: appController.update({ newUi: veil.wanted, newUiIntro: true }) }
         PauseAnimation { duration: Theme.time(120) }
         NumberAnimation { target: veil; property: "opacity"; to: 0; duration: Theme.time(260); easing.type: Easing.OutCubic }
-        ScriptAction { script: veil.changed(veil.wanted) }
+        ScriptAction { script: { console.info("interface: switched"); veil.changed(veil.wanted); } }
     }
 }

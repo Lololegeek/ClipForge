@@ -41,7 +41,7 @@ target_include_directories(clipforge_core PUBLIC src)
 target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 advapi32 psapi ole32 version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
  src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp
- src/app/UiScript.cpp src/app/UiScript.h)
+ src/app/UiScript.cpp src/app/UiScript.h src/app/HangWatch.cpp src/app/HangWatch.h)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)

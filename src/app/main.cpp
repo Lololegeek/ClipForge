@@ -1,4 +1,5 @@
 #include "Controller.h"
+#include "HangWatch.h"
 #include "UiScript.h"
 #include "platform/FileAssociation.h"
 #include "platform/LaunchRequest.h"
@@ -279,7 +280,15 @@ int main(int argc, char **argv) {
                                                : "could not be written");
         if (launch.action != cf::LaunchRequest::None)
             QTimer::singleShot(0, &controller, [&controller, launch] { controller.handleLaunch(launch); });
-        result = app.exec();
+        {
+            // From here on the interface must answer; before, loading may take a while, and quitting waits for OBS.
+            cf::HangWatch watch(QDir::toNativeSeparators(data + "/crashes").toStdWString(),
+                                [](const std::string &s) { writeLog(QString::fromStdString(s)); });
+            QTimer pulse;
+            QObject::connect(&pulse, &QTimer::timeout, &pulse, [&watch] { watch.beat(); });
+            pulse.start(500);
+            result = app.exec();
+        }
         if (fixture.state() != QProcess::NotRunning) {
             fixture.kill();
             fixture.waitForFinished(3000);

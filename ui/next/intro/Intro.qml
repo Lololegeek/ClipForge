@@ -30,6 +30,7 @@ FocusScope {
         if (i < 0 || i >= scenes.length || leaving)
             return;
         run.stop();
+        console.info("intro: scene", i + 1); // the last line of the log says where a freeze happened
         index = i;
         t = Theme.motion ? 0 : 1; // without animations each scene shows its result
         if (Theme.motion && !paused)
@@ -48,6 +49,7 @@ FocusScope {
         if (leaving)
             return;
         leaving = true;
+        console.info("intro: closing, try it:", tryIt);
         run.stop();
         exit.tryIt = tryIt;
         exit.start();
