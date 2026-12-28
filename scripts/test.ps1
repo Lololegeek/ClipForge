@@ -6,6 +6,7 @@ New-Item -ItemType Directory -Force artifacts | Out-Null
 if($LASTEXITCODE){throw 'Core tests failed.'}
 & ./dist/ClipForge/archive_tests.exe -o artifacts/archive.txt,txt
 if($LASTEXITCODE){throw 'Archive (.cfclip) tests failed.'}
+& ./scripts/test_interface.ps1
 if($Capture -or $WindowCapture){
  $name=if($WindowCapture){'window-test'}else{'capture-test'}
  $data=Join-Path $PWD ("artifacts/"+$name+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
