@@ -115,6 +115,10 @@ const SPECS = [
     "Son du système ou d’un processus (WASAPI), micro au choix (désactivé par défaut), gain et sourdine par source. Une piste AAC mixée.",
   ],
   [
+    "Kills",
+    "Repérés pendant la partie et montrés sur la barre de lecture, avec un clip automatique si tu l’actives. Données locales du jeu ou lecture du fil des éliminations à l’écran, rien dans la mémoire du jeu.",
+  ],
+  [
     "Bibliothèque",
     "SQLite local : recherche, tri, favoris, tags, renommage, corbeille, import. Un fichier déplacé est signalé, jamais perdu en silence.",
   ],
@@ -202,7 +206,7 @@ export function LimitsSection() {
         encore là.
       </SectionTitle>
       <p className="text-muted mt-6 max-w-xl text-lg">
-        ClipForge en est à la version 1.3. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
+        ClipForge en est à la version 1.4. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
         l’est pas.
       </p>
       <div className="mt-14 grid gap-12 lg:grid-cols-[5fr_7fr] lg:gap-20">
@@ -229,6 +233,7 @@ export function LimitsSection() {
             {[
               "NVENC, QSV, HEVC et AV1 sur d’autres cartes graphiques",
               "Comportement avec de vrais jeux et leurs anti-triche",
+              "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
               "Overlay de notifications : plein écran exclusif non vérifié",
               "Exports toujours réencodés, sans texte, sous-titres ni transitions",
               "Replay uniquement en RAM, pas sur disque",

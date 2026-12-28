@@ -57,6 +57,7 @@ ClipForge tourne en arrière-plan pendant que tu joues. Appuie sur **F8** et il 
 | **Audio** | Son système WASAPI, son d'une seule application, micro facultatif (désactivé par défaut). Une piste AAC mixée. |
 | **Raccourci** | F8 par défaut, réglable de F1 à F24. Conflit signalé, pas de collision silencieuse. |
 | **Notification** | Confirmation en jeu de 3 secondes à chaque clip sauvegardé (fenêtre ou plein écran sans bordure). |
+| **Kills** | Repérés pendant la partie (19 jeux ou séries prévus) et montrés sur la barre de lecture. Clip automatique facultatif, tri et filtre par nombre de kills. Rien n'est lu dans la mémoire du jeu. |
 | **Bibliothèque** | SQLite, miniatures, recherche, tri, favoris, étiquettes, renommage, corbeille, import, fichiers manquants signalés. Clips au format `.cfclip`, ouverts d'un double-clic depuis l'Explorateur, avec « Exporter en MP4 » au clic droit. |
 | **Éditeur** | Découpe précise, plusieurs passages depuis une même source, vitesse, gain, annuler/rétablir, projets enregistrés. Export MP4 H.264 ou HEVC. Les originaux sont conservés. |
 | **Jeux** | Profils par jeu, démarrage automatique pour les profils connus au premier plan. Un processus inconnu n'est jamais pris pour un jeu. |
