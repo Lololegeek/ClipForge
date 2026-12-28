@@ -79,7 +79,8 @@ bool cf::playUiScript(QQuickWindow *window, const QString &file, const QString &
         if (line.isEmpty() || line.startsWith('#'))
             continue;
         at += line.section(' ', 0, 0).toInt();
-        QTimer::singleShot(at, window, [window, shots, command = line.section(' ', 1, 1), rest = line.section(' ', 2)] {
+        // Precise: a coarse timer may be 5 % off, enough for two steps to swap once the script is a few seconds long.
+        QTimer::singleShot(at, Qt::PreciseTimer, window, [window, shots, command = line.section(' ', 1, 1), rest = line.section(' ', 2)] {
             run(window, command, rest, shots);
         });
     }

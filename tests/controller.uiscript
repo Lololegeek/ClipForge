@@ -31,7 +31,7 @@
 # shareClip: straight to the Exports folder, one at a time, never twice under the same name, not a new clip
 100 eval (appController.shareClip({ format: "avi" }, ""), !appController.exportBusy)
 100 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Test" }, ""), appController.exportBusy)
-0 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Autre" }, ""), appController.message.startsWith("Un export est"))
+20 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Autre" }, ""), appController.message.startsWith("Un export est"))
 10000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Test.mp4")
 100 eval (appController.undo(), appController.shareClip({ format: "mp4", fps: 30, label: "Test" }, "copy"), appController.exportBusy)
 10000 eval appController.lastExport.endsWith("/Exports/Alpha 2 Test (2).mp4") && appController.message.startsWith("Fichier copi")
