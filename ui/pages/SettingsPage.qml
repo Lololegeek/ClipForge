@@ -85,6 +85,12 @@ ColumnLayout {
         draft.highCompression = highCompression.checked;
         draft.cleanupGB = Number(cleanupGB.text);
         draft.cleanupDays = Number(cleanupDays.text);
+        draft.killDetection = killDetection.checked;
+        draft.killAutoClip = killAutoClip.checked;
+        draft.playerNames = playerNames.text.trim();
+        draft.killMinimum = killMinimum.currentIndex + 1;
+        draft.killBefore = Number(killBefore.text);
+        draft.killAfter = Number(killAfter.text);
         draft.newUi = appController.config.newUi; // changed by their own buttons, not by this form
         draft.newUiIntro = appController.config.newUiIntro;
         appController.apply(draft);
@@ -519,6 +525,84 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.secondary
                 font.pixelSize: 12
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: Theme.line
+            }
+            Text {
+                text: "Kills"
+                color: Theme.text
+                font.pixelSize: 19
+                font.weight: Font.DemiBold
+            }
+            CCheck {
+                id: killDetection
+                text: "Repérer mes kills et les montrer en rouge sur la barre de lecture des clips"
+                checked: settings.draft.killDetection
+            }
+            Label {
+                text: "Mes pseudos en jeu, séparés par une virgule. " + appController.killStatus
+                color: Theme.secondary
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            CField {
+                id: playerNames
+                enabled: killDetection.checked
+                text: settings.draft.playerNames
+                placeholderText: "Pseudo1, Pseudo2"
+                Layout.fillWidth: true
+            }
+            CCheck {
+                id: killAutoClip
+                enabled: killDetection.checked
+                text: "Garder un clip automatiquement (les kills rapprochés vont dans le même clip)"
+                checked: settings.draft.killAutoClip
+            }
+            GridLayout {
+                visible: killDetection.checked && killAutoClip.checked
+                columns: 2
+                Layout.fillWidth: true
+                columnSpacing: 24
+                rowSpacing: 12
+                Label {
+                    text: "À partir de"
+                    Layout.preferredWidth: 180
+                }
+                CCombo {
+                    id: killMinimum
+                    model: ["1 kill", "2 kills", "3 kills", "4 kills", "5 kills"]
+                    currentIndex: settings.draft.killMinimum - 1
+                    Layout.fillWidth: true
+                }
+                Label {
+                    text: "Secondes avant (3 à 60)"
+                }
+                CField {
+                    id: killBefore
+                    text: settings.draft.killBefore
+                    validator: IntValidator { bottom: 3; top: 60 }
+                    Layout.fillWidth: true
+                }
+                Label {
+                    text: "Secondes après (2 à 30)"
+                }
+                CField {
+                    id: killAfter
+                    text: settings.draft.killAfter
+                    validator: IntValidator { bottom: 2; top: 30 }
+                    Layout.fillWidth: true
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: 12
+                text: "Jeux pris en charge : " + appController.killGames.map(g => g.title + (g.needsName ? " *" : "")).join(", ") + ". * Pseudo nécessaire. Le mode streamer du jeu doit être désactivé. Dota 2 demande l'option de lancement -gamestateintegration."
             }
             Rectangle {
                 Layout.fillWidth: true

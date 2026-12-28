@@ -173,6 +173,8 @@ int main(int argc, char **argv) {
         qInfo("QML loaded");
         if (engine.rootObjects().isEmpty())
             return 3;
+        if (!test)
+            cf::PlaybackAudio::prepare();
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         window->setIcon(app.windowIcon());
         QObject::connect(&controller, &cf::Controller::showWindow, window, [window] {
@@ -228,9 +230,10 @@ int main(int argc, char **argv) {
         }
         if (args.contains("--ui-script") && !cf::playUiScript(window, argument("--ui-script", {}), data))
             qCritical("The interface script cannot be read");
+        // Precise timers: a coarse one may be 5 % off, enough to skip the final check.
         if (args.contains("--ui-test")) {
             for (int page = 0; page < 6; ++page) {
-                QTimer::singleShot(1200 + page * 4000, &app, [window, page, &controller] {
+                QTimer::singleShot(1200 + page * 4000, Qt::PreciseTimer, &app, [window, page, &controller] {
                     window->setProperty("page", page);
                     if (page == 3 && controller.library()->count() > 0) {
                         controller.selectClip(0);
@@ -245,11 +248,11 @@ int main(int argc, char **argv) {
                             field->setProperty("text", "90");
                     }
                 });
-                QTimer::singleShot(4500 + page * 4000, &app, [window, data, page] {
+                QTimer::singleShot(4500 + page * 4000, Qt::PreciseTimer, &app, [window, data, page] {
                     window->grabWindow().save(data + QString("/page-%1.png").arg(page));
                 });
             }
-            QTimer::singleShot(25500, &app, [window, &app] {
+            QTimer::singleShot(25500, Qt::PreciseTimer, &app, [window, &app] {
                 auto field = window->findChild<QObject *>("replaySecondsField");
                 if (!field || field->property("text").toString() != "90") {
                     qCritical("UI validation failed: settings reset during metrics refresh");
@@ -257,13 +260,13 @@ int main(int argc, char **argv) {
                 } else
                     qInfo("UI validation passed: edited settings survive metrics refresh");
             });
-            QTimer::singleShot(26000, &app, &QApplication::quit);
+            QTimer::singleShot(26000, Qt::PreciseTimer, &app, &QApplication::quit);
         }
         if(args.contains("--editor-test")){
-            QTimer::singleShot(1500,&app,[window,&controller]{if(controller.library()->count()>0)controller.selectClip(controller.library()->count()>1?1:0);window->setProperty("page",3);});
-            QTimer::singleShot(2500,&app,[window]{if(auto audio=window->findChild<QObject*>("playbackAudio"))audio->setProperty("volume",0);if(auto player=window->findChild<QObject*>("clipPlayer"))QMetaObject::invokeMethod(player,"play");});
-            QTimer::singleShot(9500,&app,[window,data,&app]{window->grabWindow().save(data+"/editor-playing.png");auto player=qobject_cast<QMediaPlayer*>(window->findChild<QObject*>("clipPlayer"));if(!player||player->position()<1000||!player->videoSink()||!player->videoSink()->videoFrame().isValid()){qCritical("Editor playback validation failed");app.exit(6);}else qInfo("Editor playback validation passed: actual video frame and advancing position");});
-            QTimer::singleShot(11000,&app,&QApplication::quit);
+            QTimer::singleShot(1500, Qt::PreciseTimer, &app,[window,&controller]{if(controller.library()->count()>0)controller.selectClip(controller.library()->count()>1?1:0);window->setProperty("page",3);});
+            QTimer::singleShot(2500, Qt::PreciseTimer, &app,[window]{if(auto audio=window->findChild<QObject*>("playbackAudio"))audio->setProperty("volume",0);if(auto player=window->findChild<QObject*>("clipPlayer"))QMetaObject::invokeMethod(player,"play");});
+            QTimer::singleShot(9500, Qt::PreciseTimer, &app,[window,data,&app]{window->grabWindow().save(data+"/editor-playing.png");auto player=qobject_cast<QMediaPlayer*>(window->findChild<QObject*>("clipPlayer"));if(!player||player->position()<1000||!player->videoSink()||!player->videoSink()->videoFrame().isValid()){qCritical("Editor playback validation failed");app.exit(6);}else qInfo("Editor playback validation passed: actual video frame and advancing position");});
+            QTimer::singleShot(11000, Qt::PreciseTimer, &app,&QApplication::quit);
         }
         const bool uiOnly =
             args.contains("--ui-test") || args.contains("--editor-test") || args.contains("--screenshot") ||

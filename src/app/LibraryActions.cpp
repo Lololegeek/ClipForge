@@ -133,8 +133,9 @@ void Controller::openClip(const QVariantMap &clip) {
     if (clip.isEmpty())
         return;
     selected_ = clip;
-    if (selected_["markers"].typeId() == QMetaType::QString) // the list model keeps the stored JSON text
-        selected_["markers"] = QJsonDocument::fromJson(selected_["markers"].toString().toUtf8()).array().toVariantList();
+    for (const auto *key : {"markers", "kills"})
+        if (selected_[key].typeId() == QMetaType::QString) // the list model keeps the stored JSON text
+            selected_[key] = QJsonDocument::fromJson(selected_[key].toString().toUtf8()).array().toVariantList();
     project_ = {};
     project_.source = selected_["path"].toString();
     project_.segments = {{0, selected_["duration"].toDouble(), 1}};

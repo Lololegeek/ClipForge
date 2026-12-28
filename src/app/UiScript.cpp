@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QWheelEvent>
+#include <memory>
 // Exported by Qt Gui for Qt Test: goes through the shortcuts like a real key, unlike an event sent to the window.
 QT_BEGIN_NAMESPACE
 Q_GUI_EXPORT void qt_handleKeyEvent(QWindow *window, QEvent::Type t, int k, Qt::KeyboardModifiers mods,
@@ -68,21 +69,27 @@ void run(QQuickWindow *w, const QString &command, const QString &rest, const QSt
         qWarning().noquote() << "ui-script: unknown command" << command;
     }
 }
+// Each delay starts once the previous step is done: a slow moment makes the script longer, never out of order.
+void next(QQuickWindow *window, const std::shared_ptr<QStringList> &steps, const QString &shots) {
+    if (steps->isEmpty())
+        return;
+    const QString line = steps->takeFirst();
+    QTimer::singleShot(line.section(' ', 0, 0).toInt(), Qt::PreciseTimer, window, [window, steps, shots, line] {
+        run(window, line.section(' ', 1, 1), line.section(' ', 2), shots);
+        next(window, steps, shots);
+    });
+}
 } // namespace
 bool cf::playUiScript(QQuickWindow *window, const QString &file, const QString &shots) {
     QFile f(file);
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
         return false;
-    int at = 0;
+    auto steps = std::make_shared<QStringList>();
     for (auto line : QString::fromUtf8(f.readAll()).split('\n')) {
         line = line.trimmed();
-        if (line.isEmpty() || line.startsWith('#'))
-            continue;
-        at += line.section(' ', 0, 0).toInt();
-        // Precise: a coarse timer may be 5 % off, enough for two steps to swap once the script is a few seconds long.
-        QTimer::singleShot(at, Qt::PreciseTimer, window, [window, shots, command = line.section(' ', 1, 1), rest = line.section(' ', 2)] {
-            run(window, command, rest, shots);
-        });
+        if (!line.isEmpty() && !line.startsWith('#'))
+            steps->append(line);
     }
+    next(window, steps, shots);
     return true;
 }

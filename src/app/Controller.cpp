@@ -38,6 +38,8 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
       jobs_(tools, data + "/thumbnails"), slideshow_(tools), packer_(tools, data + "/packing"),
       updater_(data), engine_(new ObsEngine(runtime, data + "/obs")), test_(test) {
     qRegisterMetaType<Settings>();
+    qRegisterMetaType<QList<QImage>>();
+    qRegisterMetaType<QList<QRectF>>();
     if (test_) {
         settings_.clips = data_ + "/clips";
         settings_.width = 1280;
@@ -207,7 +209,8 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         connect(&hotkeys_, &GlobalHotkeys::mic, this, &Controller::micKey);
         configureHotkeys();
         QTimer::singleShot(30000, this, [this] { cleanupLibrary(); });
-        if (autostart())
+        // Follows the installed copy when it moves; an instance with its own data folder must not take its place.
+        if (autostart() && !QCoreApplication::arguments().contains("--data-dir"))
             setAutostart(true);
         connect(&updater_, &Updater::changed, this, &Controller::changed);
         connect(&updater_, &Updater::message, this, [this](const QString &text) { notify(text); });
@@ -224,6 +227,7 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         detection_.setInterval(2500);
         connect(&detection_, &QTimer::timeout, this, &Controller::detect);
         startPresence();
+        startKillWatch();
         detection_.start();
         // Watch folder: videos dropped into the clips folder by other tools appear without a restart.
         watchTimer_.setInterval(20000);

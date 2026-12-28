@@ -4,9 +4,11 @@
 #include <QFileInfo>
 #include <QMediaDevices>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <objbase.h>
 namespace cf {
 PlaybackAudio::PlaybackAudio(QObject *parent) : QObject(parent) {
     seekRestart_.setSingleShot(true);
@@ -22,6 +24,15 @@ PlaybackAudio::PlaybackAudio(QObject *parent) : QObject(parent) {
         const auto position = player_->position();
         stopDecoder();
         start(position);
+    });
+}
+void PlaybackAudio::prepare() {
+    new QMediaDevices(qApp); // created here so that its notifications belong to the interface thread
+    QThreadPool::globalInstance()->start([] {
+        const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+        QMediaDevices::defaultAudioOutput(); // Qt keeps the list until a device changes
+        if (com)
+            CoUninitialize();
     });
 }
 PlaybackAudio::~PlaybackAudio() {

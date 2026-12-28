@@ -13,7 +13,12 @@ Item {
     readonly property var config: page.draft.values
     readonly property var value: page.valueOf(row)
     readonly property string help: {
-        const h = row.help === "version" ? "ClipForge " + appController.version : row.help;
+        const live = {
+            version: () => "ClipForge " + appController.version,
+            killStatus: () => "Sépare-les par une virgule. " + appController.killStatus,
+            killGames: () => appController.killGames.map(g => g.title + (g.needsName ? " *" : "")).join(", ") + ".\n* Ton pseudo est nécessaire. Le mode streamer du jeu doit être désactivé. Dota 2 demande l'option de lancement -gamestateintegration."
+        }[row.help];
+        const h = live ? live() : row.help;
         return typeof h === "function" ? h(config) || "" : h || "";
     }
     implicitHeight: Math.max(60, content.implicitHeight + 22)

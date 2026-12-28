@@ -159,6 +159,10 @@ void ObsEngine::stats() {
         emit failure("La source n'envoie pas d'image. Vérifiez le jeu ou choisissez une fenêtre/écran.");
     }
 }
+void ObsEngine::grab(QList<QRectF> regions) {
+    if (initialized_ && replay_ && source_ && !stopping_)
+        grabber_.request(regions, QSize(int(obs_source_get_width(source_)), int(obs_source_get_height(source_))));
+}
 void ObsEngine::shutdown() {
     if (!initialized_)
         return;
@@ -166,6 +170,7 @@ void ObsEngine::shutdown() {
         timer_->stop();
     stopping_ = true;
     releasePipeline();
+    grabber_.release();
     obs_wait_for_destroy_queue();
     obs_shutdown();
     initialized_ = false;

@@ -19,6 +19,8 @@ FocusScope {
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property real duration: Math.max(0.1, Number(appController.selected.duration) || player.duration / 1000)
     readonly property var markers: clip.markers || []
+    readonly property var kills: clip.kills || []
+    readonly property var moments: markers.concat(kills).sort((a, b) => a - b)
     readonly property bool separateAudio: (appController.edit.audioTracks || 1) >= 3
     property alias now: transport.now
 
@@ -133,7 +135,7 @@ FocusScope {
         clipLibrary.setMarkers(clip.id, near >= 0 ? markers.filter((m, i) => i !== near) : markers.concat([at]));
     }
     function jumpMarker(step) {
-        const list = step > 0 ? markers.filter(m => m > now + 0.15) : markers.filter(m => m < now - 0.15).reverse();
+        const list = step > 0 ? moments.filter(m => m > now + 0.15) : moments.filter(m => m < now - 0.15).reverse();
         if (list.length)
             transport.seek(list[0]);
     }

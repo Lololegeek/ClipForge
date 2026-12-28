@@ -1,4 +1,5 @@
 #pragma once
+#include "FrameGrabber.h"
 #include "settings/Settings.h"
 #include <QElapsedTimer>
 #include <QObject>
@@ -19,6 +20,8 @@ class ObsEngine : public QObject {
     void toggleRecording();
     void setMicMuted(bool muted);
     void stats();
+    // Pictures of a few regions of what is being captured (fractions of it); answered by frames().
+    void grab(QList<QRectF> regions);
     void shutdown();
   signals:
     void ready(QVariantList encoders, QVariantList sources, QVariantList microphones);
@@ -29,6 +32,7 @@ class ObsEngine : public QObject {
     void metrics(QVariantMap data);
     void method(QString method, QString encoder);
     void recording(bool active);
+    void frames(QList<QImage> images, qint64 at);
 
   private:
     QString runtime_, config_, recordPath_, encoderName_, captureMethod_;
@@ -41,6 +45,7 @@ class ObsEngine : public QObject {
     bool warmupPending_ = false;      // a save request is waiting for the capture to warm up
     QTimer *timer_ = nullptr;
     QTimer *watchdog_ = nullptr;
+    FrameGrabber grabber_{[this](QList<QImage> images, qint64 at) { emit frames(images, at); }};
     obs_source_t *source_ = nullptr, *audio_ = nullptr, *mic_ = nullptr;
     obs_scene_t *scene_ = nullptr;
     obs_encoder_t *video_ = nullptr, *aac_ = nullptr;

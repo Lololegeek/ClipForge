@@ -515,6 +515,43 @@ class CoreTests : public QObject {
                      .size(),
                  3);
     }
+    void clipsByKills() {
+        QTemporaryDir d;
+        cf::ClipModel model(d.filePath("library.sqlite"));
+        auto add = [&](const char *name, const char *at, const char *kills) {
+            const QString path = d.filePath(QString(name) + ".mp4");
+            model.upsert({{"path", path}, {"name", name}, {"game", "TF2"}, {"duration", 30}, {"size", 1}, {"created", at}, {"kills", kills}});
+            return model.byPath(path)["id"].toInt();
+        };
+        const int none = add("none", "2026-12-28T23:00:00.000", "");
+        const int one = add("one", "2026-12-28T22:00:00.000", "[4.5]");
+        const int three = add("three", "2026-12-28T21:00:00.000", "[1,2.25,9]");
+        const int oneOlder = add("older", "2026-12-28T20:00:00.000", "[7]");
+        auto browsed = [&](const char *order, int minKills) {
+            QList<int> out;
+            for (const auto &c : model.browse("", "*", false, order, minKills))
+                out << c.toMap()["id"].toInt();
+            return out;
+        };
+        QCOMPARE(browsed("kills", 0), (QList<int>{three, one, oneOlder, none}));
+        QCOMPARE(browsed("created", 1), (QList<int>{one, three, oneOlder}));
+        QCOMPARE(browsed("kills", 3), (QList<int>{three}));
+        QVERIFY(browsed("kills", 4).isEmpty());
+        QCOMPARE(model.sessions("", "*", false, 3).size(), 1);
+        QCOMPARE(model.totals()["kills"].toInt(), 3);
+        QCOMPARE(model.byId(three)["kills"].toList(), (QVariantList{1.0, 2.25, 9.0}));
+        // The list of the classic page.
+        model.filter("", "kills", false, 1);
+        QCOMPARE(model.count(), 3);
+        QCOMPARE(model.get(0)["id"].toInt(), three);
+        QCOMPARE(model.data(model.index(0), cf::ClipModel::Kills).toList().size(), 3);
+        model.filter("", "id; DROP TABLE clips");
+        QCOMPARE(model.count(), 4);
+        QCOMPARE(model.get(0)["id"].toInt(), none);
+        // Reading the file again without its moments keeps them.
+        add("three", "2026-12-28T21:00:00.000", "");
+        QCOMPARE(model.byId(three)["kills"].toList().size(), 3);
+    }
     void libraryBrowser() {
         QTemporaryDir d;
         QVERIFY(d.isValid());

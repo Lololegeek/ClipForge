@@ -6,6 +6,8 @@ New-Item -ItemType Directory -Force artifacts | Out-Null
 if($LASTEXITCODE){throw 'Core tests failed.'}
 & ./dist/ClipForge/archive_tests.exe -o artifacts/archive.txt,txt
 if($LASTEXITCODE){throw 'Archive (.cfclip) tests failed.'}
+& ./dist/ClipForge/kill_tests.exe -o artifacts/kills.txt,txt
+if($LASTEXITCODE){throw 'Kill detection tests failed.'}
 & ./scripts/test_interface.ps1
 if($Capture -or $WindowCapture){
  $name=if($WindowCapture){'window-test'}else{'capture-test'}
@@ -22,6 +24,7 @@ if($Capture -or $WindowCapture){
  python @validation
  if($LASTEXITCODE){throw 'Media validation failed.'}
  $env:CLIPFORGE_TEST_VIDEO=(Get-ChildItem "$data/clips" -Filter '*.mp4'|Select-Object -First 1).FullName
+ $env:CLIPFORGE_TEST_WATERMARK=(Resolve-Path assets/branding/clipforge-logo-rond.png).Path
  $env:CLIPFORGE_TEST_OUTPUT=Join-Path $data 'export.mp4'
  if(!$FullHD){& ./dist/ClipForge/media_tests.exe -o "$data/media-tests.txt,txt"}
  if($LASTEXITCODE){throw 'Media integration tests failed.'}

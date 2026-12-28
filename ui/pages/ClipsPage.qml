@@ -67,7 +67,7 @@ ColumnLayout {
         picked = {};
     }
     function applyFilter() {
-        clipLibrary.filter(search.text, sort.model[sort.currentIndex].value, onlyFav.checked);
+        clipLibrary.filter(search.text, sort.model[sort.currentIndex].value, onlyFav.checked, killFilter.currentIndex);
     }
     // Typing triggers one SQL query after a short pause instead of one per keystroke.
     Timer {
@@ -142,6 +142,10 @@ ColumnLayout {
                 {
                     text: "Nom",
                     value: "name"
+                },
+                {
+                    text: "Kills",
+                    value: "kills"
                 }
             ]
             onActivated: page.applyFilter()
@@ -160,6 +164,13 @@ ColumnLayout {
                 };
             }))
             onActivated: clipLibrary.filterGame(model[currentIndex].value)
+        }
+        CCombo {
+            id: killFilter
+            implicitWidth: 170
+            Accessible.name: "Filtrer par nombre de kills"
+            model: ["Avec ou sans kill", "1 kill et +", "2 kills et +", "3 kills et +", "4 kills et +", "5 kills et +"]
+            onActivated: page.applyFilter()
         }
         CCheck {
             id: onlyFav
@@ -225,7 +236,7 @@ ColumnLayout {
     }
     Text {
         visible: clipLibrary.count === 0
-        text: search.text.length > 0 || onlyFav.checked || gameFilter.currentIndex > 0 ? "Aucun clip ne correspond à ces filtres." : "Aucun clip pour l'instant. Active le replay et appuie sur " + appController.keyName(appController.config.saveKey) + ", ou importe une vidéo."
+        text: search.text.length > 0 || onlyFav.checked || killFilter.currentIndex > 0 || gameFilter.currentIndex > 0 ? "Aucun clip ne correspond à ces filtres." : "Aucun clip pour l'instant. Active le replay et appuie sur " + appController.keyName(appController.config.saveKey) + ", ou importe une vidéo."
         color: Theme.secondary
         wrapMode: Text.Wrap
         Layout.fillWidth: true
@@ -254,6 +265,7 @@ ColumnLayout {
             required property bool missing
             required property string game
             required property string tags
+            required property var kills
             width: gallery.cellWidth - 14
             height: gallery.cellHeight - 14
             readonly property bool picked: !!page.picked[clipId]
@@ -311,6 +323,14 @@ ColumnLayout {
                     font.pixelSize: 12
                 }
             }
+            KillBadge {
+                visible: count > 0 && !page.listMode
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: time.implicitWidth + 26
+                anchors.topMargin: 8
+                count: kills.length
+            }
             Column {
                 anchors.left: page.listMode ? image.right : parent.left
                 anchors.right: menuButton.left
@@ -327,7 +347,7 @@ ColumnLayout {
                 }
                 Text {
                     width: parent.width
-                    text: missing ? "Fichier déplacé ou supprimé" : [game || "Vidéo locale", Theme.date(created), Theme.size(fileSize)].concat(page.listMode ? [Theme.duration(duration)] : []).filter(function (t) {
+                    text: missing ? "Fichier déplacé ou supprimé" : [game || "Vidéo locale", Theme.date(created), Theme.size(fileSize)].concat(page.listMode ? [Theme.duration(duration), kills.length ? kills.length + (kills.length > 1 ? " kills" : " kill") : ""] : []).filter(function (t) {
                         return t.length > 0;
                     }).join("  ·  ")
                     color: Theme.secondary

@@ -19,6 +19,7 @@ QtObject {
     readonly property color muted: "#92929c"
     readonly property color success: "#81d9b1"
     readonly property color danger: next ? "#ff7a80" : "#ffadb5"
+    readonly property color kill: "#ff4d5a" // kills on a timeline, in both interfaces
     readonly property color dangerSurface: "#3a1d20"
     // Main action: accent in the classic interface, white in the new one, where the accent only marks time.
     readonly property color primary: next ? "#f3f3f5" : accent
@@ -65,6 +66,6 @@ QtObject {
             return "Aujourd'hui " + time;
         if (days === 1)
             return "Hier " + time;
-        return Qt.formatDate(d, days < 300 ? "d MMM" : "d MMM yyyy") + " " + time;
+        return d.toLocaleDateString(Qt.locale("fr_FR"), days < 300 ? "d MMM" : "d MMM yyyy") + " " + time;
     }
 }

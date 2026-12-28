@@ -9,17 +9,19 @@ QtObject {
     property string query: ""
     property string game: "*"
     property bool favorites: false
+    property int minKills: 0 // clips with at least this many kills
     property string order: "created"
     property int wished: 4  // thumbnail size asked for with the slider
     property int columns: 4 // what the window can show, set by ClipsView
-    readonly property bool filtered: query.length > 0 || game !== "*" || favorites
+    readonly property bool filtered: query.length > 0 || game !== "*" || favorites || minKills > 0
     readonly property bool bySession: order === "created"
 
     property var clips: []        // every visible clip, in display order
     property var byId: ({})
     property var sessions: ({})   // row key -> session
     property var latest: null     // most recent session, whatever the filters
-    property var totals: ({ count: 0, favorites: 0, bytes: 0 })
+    property var totals: ({ count: 0, favorites: 0, bytes: 0, kills: 0 })
+    property var games: []        // { game, count }, most clips first
     property var rows: []
     property string shape: ""     // signature of rows: they are replaced only when it changes
     signal aboutToReshape
@@ -43,6 +45,7 @@ QtObject {
     onQueryChanged: refreshSoon.restart()
     onGameChanged: refreshSoon.restart()
     onFavoritesChanged: refreshSoon.restart()
+    onMinKillsChanged: refreshSoon.restart()
     onOrderChanged: refreshSoon.restart()
     onColumnsChanged: rebuild()
     Component.onCompleted: refresh()
@@ -51,17 +54,18 @@ QtObject {
     property var groups: []
     function refresh() {
         const present = c => !hidden[c.id];
-        totals = clipLibrary.totals();
+        count();
         const map = {}, heads = {}, flat = [];
         const keep = (list) => list.filter(present);
         if (bySession) {
             const found = [];
-            for (const s of clipLibrary.sessions(query, game, favorites)) {
+            for (const s of clipLibrary.sessions(query, game, favorites, minKills)) {
                 const list = keep(s.clips);
                 if (!list.length)
                     continue;
                 s.clips = list;
                 s.bytes = list.reduce((n, c) => n + c.size, 0);
+                s.kills = list.reduce((n, c) => n + c.kills.length, 0);
                 s.unsorted = list.filter(c => !c.sorted).length;
                 found.push(s);
                 heads[Rows.key(s)] = s;
@@ -70,7 +74,7 @@ QtObject {
             }
             groups = found;
         } else {
-            for (const c of keep(clipLibrary.browse(query, game, favorites, order)))
+            for (const c of keep(clipLibrary.browse(query, game, favorites, order, minKills)))
                 flat.push(c);
             groups = [];
         }
@@ -86,6 +90,17 @@ QtObject {
                 toggle(id);
         rebuild();
     }
+    // The clips waiting for the recycle bin are already gone for the user.
+    function count() {
+        const gone = Object.keys(hidden).map(id => clipLibrary.byId(Number(id))).filter(c => c.id), all = clipLibrary.totals();
+        totals = {
+            count: all.count - gone.length,
+            favorites: all.favorites - gone.filter(c => c.favorite).length,
+            bytes: all.bytes - gone.reduce((n, c) => n + c.size, 0),
+            kills: all.kills - gone.filter(c => c.kills.length).length
+        };
+        games = clipLibrary.gameList.map(g => ({ game: g.game, count: g.count - gone.filter(c => (c.game || "") === g.game).length })).filter(g => g.count > 0);
+    }
     function rebuild() {
         const next = bySession ? Rows.fromSessions(groups, columns) : Rows.fromClips(clips, columns);
         const signature = columns + JSON.stringify(next);
@@ -100,11 +115,13 @@ QtObject {
         query = "";
         game = "*";
         favorites = false;
+        minKills = 0;
     }
     function show(filters) {
         query = filters.query || "";
         game = filters.game === undefined ? "*" : filters.game;
         favorites = !!filters.favorites;
+        minKills = filters.minKills || 0;
     }
     function toggle(id) {
         const next = Object.assign({}, picked);

@@ -15,7 +15,7 @@ AbstractButton {
     property bool quiet: false
     property bool danger: false
     property color tone: Theme.text
-    readonly property color ink: !enabled ? Theme.muted : primary ? Theme.primaryText : danger ? Theme.danger : tone
+    readonly property color ink: primary ? Theme.primaryText : !enabled ? Theme.muted : danger ? Theme.danger : tone
     implicitHeight: 36
     implicitWidth: text.length ? row.implicitWidth + 26 : implicitHeight
     font.family: Theme.font

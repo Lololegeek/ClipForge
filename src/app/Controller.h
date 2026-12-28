@@ -4,6 +4,8 @@
 #include "export/MediaJobs.h"
 #include "export/SlideshowExport.h"
 #include "hotkeys/GlobalHotkeys.h"
+#include "kills/KillBurst.h"
+#include "kills/KillWatcher.h"
 #include "Updater.h"
 #include "library/ClipModel.h"
 #include "library/ClipPreviews.h"
@@ -60,6 +62,8 @@ class Controller : public QObject {
     Q_PROPERTY(bool micMuted READ micMuted NOTIFY changed)
     Q_PROPERTY(QVariantMap edit READ edit NOTIFY editChanged)
     Q_PROPERTY(QObject *previews READ previews CONSTANT)
+    Q_PROPERTY(QString killStatus READ killStatus NOTIFY killsChanged)
+    Q_PROPERTY(QVariantList killGames READ killGames CONSTANT)
     Q_PROPERTY(bool animations READ animations CONSTANT)
   public:
     Controller(QString runtime, QString data, QString tools, bool test = false);
@@ -179,6 +183,13 @@ class Controller : public QObject {
     QObject *previews() {
         return &previews_;
     }
+    // Kill detection (KillActions.cpp): the game being followed, and every supported game.
+    QString killStatus() const {
+        return kills_ ? kills_->status() : QString();
+    }
+    QVariantList killGames() const {
+        return KillWatcher::games();
+    }
     // Windows > Accessibility > Visual effects > Animation effects.
     static bool animations();
     Q_INVOKABLE void start();
@@ -290,6 +301,7 @@ class Controller : public QObject {
     void editChanged();
     void showWindow();
     void openEditor();
+    void killsChanged();
 
   private:
     QString data_, state_ = "Initializing", message_, method_ = "—", encoder_ = "—", game_, lastClip_, lastExport_, exportGame_;
@@ -366,10 +378,22 @@ class Controller : public QObject {
     QHash<QString, QString> clipGames_;         // saved path -> game name, for clips still being trimmed
     QSet<QString> discordQueue_;                // new clips to send to Discord once imported
     QHash<QString, double> discordDurations_;   // clip -> duration, while an automatic Discord send is running
-    QHash<QString, QVariantList> clipMarkers_; // saved path -> marker offsets from the clip end (s)
+    struct Moments { // seconds before the end of the clip
+        QVariantList markers, kills;
+    };
+    QHash<QString, Moments> clipMoments_; // saved path -> moments of clips not in the library yet
+    KillWatcher *kills_ = nullptr;
+    QVector<qint64> killTimes_; // epoch ms of kills still inside the buffer
+    KillBurst burst_;           // kills waiting for their automatic clip
+    QTimer burstTimer_;
+    void startKillWatch();
+    void configureKills();
+    void killSeen(qint64 at);
+    void clipBurst();
     bool micMuted_ = false;
     QTimer pttTimer_;
-    void requestClip(double seconds);
+    // title: what the overlay says instead of "Clip en cours…".
+    void requestClip(double seconds, const QString &title = {});
     void clipSaved(QString path);
     QString organizeClipFile(const QString &path, const QString &gameName);
     QString currentGameName() const;

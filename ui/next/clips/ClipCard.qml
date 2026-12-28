@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../theme"
 import "../controls"
+import "../../components"
 import "../controls/format.js" as Format
 
 // A clip in the library. Moving the pointer over the picture browses the whole clip without opening it.
@@ -101,6 +102,20 @@ FocusScope {
                     color: Theme.text
                 }
             }
+            KillTicks {
+                y: -5
+                width: parent.width
+                height: 8
+                thickness: 3
+                kills: card.scrubbing ? card.clip.kills : []
+                duration: card.clip.duration || 1
+            }
+        }
+        KillBadge {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 8
+            count: card.known ? card.clip.kills.length : 0
         }
         Rectangle {
             anchors.right: parent.right

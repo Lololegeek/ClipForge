@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.3.0 LANGUAGES CXX)
+project(ClipForge VERSION 1.4.0 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -34,20 +34,34 @@ add_library(clipforge_core STATIC
  src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
  src/export/ClipPacker.cpp src/export/ClipPacker.h
+ src/capture/FrameGrabber.cpp src/capture/FrameGrabber.h
+ src/kills/KillGames.cpp src/kills/KillGames.h src/kills/PlayerName.cpp src/kills/PlayerName.h
+ src/kills/KillFeed.cpp src/kills/KillFeed.h src/kills/KillText.cpp src/kills/KillText.h
+ src/kills/KillBurst.cpp src/kills/KillBurst.h src/kills/KillSource.h src/kills/KillWatcher.cpp src/kills/KillWatcher.h
+ src/kills/sources/LocalApi.cpp src/kills/sources/LocalApi.h
+ src/kills/sources/LeagueSource.cpp src/kills/sources/LeagueSource.h
+ src/kills/sources/WarThunderSource.cpp src/kills/sources/WarThunderSource.h
+ src/kills/sources/MinecraftSource.cpp src/kills/sources/MinecraftSource.h
+ src/kills/sources/GameStateCounter.cpp src/kills/sources/GameStateCounter.h
+ src/kills/sources/GameStateConfig.cpp src/kills/sources/GameStateConfig.h
+ src/kills/sources/GameStateSource.cpp src/kills/sources/GameStateSource.h
+ src/kills/sources/TextReader.cpp src/kills/sources/TextReader.h
+ src/kills/sources/ScreenReader.cpp src/kills/sources/ScreenReader.h
+ src/kills/sources/ScreenSource.cpp src/kills/sources/ScreenSource.h
  src/editor/EditProject.cpp src/editor/EditProject.h
  src/playback/PlaybackAudio.cpp src/playback/PlaybackAudio.h
  src/integrations/DiscordIpc.cpp src/integrations/DiscordIpc.h src/integrations/DiscordPresence.cpp src/integrations/DiscordPresence.h)
 target_include_directories(clipforge_core PUBLIC src)
-target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia obs user32 shell32 advapi32 psapi ole32 version)
+target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia Qt6::Network obs user32 shell32 advapi32 psapi ole32 oleaut32 runtimeobject version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
- src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/ClipArchiveActions.cpp
+ src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/KillActions.cpp src/app/ClipArchiveActions.cpp
  src/app/UiScript.cpp src/app/UiScript.h)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.3.0"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.4.0"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
@@ -59,7 +73,7 @@ file(GLOB_RECURSE CLIPFORGE_NEXT_UI RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGU
 qt_add_resources(ClipForge ui PREFIX "/" FILES
  ${CLIPFORGE_NEXT_UI} ui/shell/ClassicShell.qml
  ui/App.qml ui/theme/Theme.qml ui/theme/qmldir
- ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml
+ ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml ui/components/KillTicks.qml ui/components/KillBadge.qml
  ui/pages/HomePage.qml ui/pages/ClipsPage.qml ui/pages/RecordPage.qml
  ui/pages/EditorPage.qml ui/pages/GamesPage.qml ui/pages/SettingsPage.qml
  assets/icons/home.svg assets/icons/clips.svg assets/icons/record.svg
@@ -76,6 +90,9 @@ target_link_libraries(fallback_tests PRIVATE clipforge_core Qt6::Test)
 qt_add_executable(archive_tests tests/ArchiveTests.cpp)
 target_link_libraries(archive_tests PRIVATE clipforge_core Qt6::Test)
 add_test(NAME archive_tests COMMAND archive_tests)
+qt_add_executable(kill_tests tests/KillTests.cpp)
+target_link_libraries(kill_tests PRIVATE clipforge_core Qt6::Test)
+add_test(NAME kill_tests COMMAND kill_tests)
 # Command-line prototype: pack an MP4 replay into .cfclip, export it back to MP4 (docs/research/CFCLIP.md).
 qt_add_executable(cfclip tools/cfclip/main.cpp)
 target_link_libraries(cfclip PRIVATE clipforge_archive)

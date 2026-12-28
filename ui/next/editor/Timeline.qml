@@ -1,6 +1,7 @@
 import QtQuick
 import "../../theme"
 import "../clips"
+import "../controls"
 import "../controls/format.js" as Format
 import "cuts.js" as Cuts
 
@@ -206,6 +207,37 @@ Item {
                     color: Theme.accent
                 }
             }
+            // Kills
+            Repeater {
+                model: line.view.kills
+                Item {
+                    required property real modelData
+                    x: line.at(modelData)
+                    height: parent.height
+                    Rectangle {
+                        x: -1
+                        y: 22
+                        width: 2
+                        height: parent.height - 22
+                        color: Theme.kill
+                        opacity: 0.8
+                    }
+                    Rectangle {
+                        x: -9
+                        y: 6
+                        width: 18
+                        height: 18
+                        radius: 9
+                        color: Theme.kill
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "target"
+                            size: 13
+                            color: Theme.canvas
+                        }
+                    }
+                }
+            }
             // Playback head
             Item {
                 x: line.at(line.view.now)
@@ -260,8 +292,8 @@ Item {
                 function hit(x, y) {
                     const v = line.view;
                     if (y < line.filmTop) {
-                        const m = v.markers.find(m => Math.abs(line.at(m) - x) < 9);
-                        return m !== undefined && y > 8 ? { marker: m } : {};
+                        const m = v.moments.find(m => Math.abs(line.at(m) - x) < 9);
+                        return m !== undefined && y > 5 ? { marker: m } : {};
                     }
                     // The selected piece first: its edges stay reachable next to a neighbour.
                     const order = v.pieces.map((p, i) => i).sort((a, b) => (b === v.current) - (a === v.current));
@@ -278,7 +310,7 @@ Item {
                 }
                 function snap(t) {
                     const near = 7 / line.track * line.duration;
-                    const m = line.view.markers.find(m => Math.abs(m - t) < near);
+                    const m = line.view.moments.find(m => Math.abs(m - t) < near);
                     return m === undefined ? t : m;
                 }
                 onPressed: mouse => {

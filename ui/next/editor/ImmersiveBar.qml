@@ -66,6 +66,14 @@ Item {
                 to: bar.view.duration
                 value: bar.view.now
                 onMoved: bar.view.transport.seek(value)
+                KillTicks {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: parent.leftPadding + 12
+                    width: parent.availableWidth - 24
+                    height: 14
+                    kills: bar.view.kills
+                    duration: bar.view.duration
+                }
             }
             PushButton {
                 quiet: true

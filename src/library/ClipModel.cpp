@@ -44,6 +44,10 @@ ClipModel::ClipModel(QString path, QObject *p) : QAbstractListModel(p) {
         q.exec("ALTER TABLE clips ADD COLUMN sorted INTEGER DEFAULT 0");
         q.exec("PRAGMA user_version=3");
     }
+    if (version < 4) { // 4 = positions of the player's kills (1.4)
+        q.exec("ALTER TABLE clips ADD COLUMN kills TEXT DEFAULT ''");
+        q.exec("PRAGMA user_version=4");
+    }
     reload();
 }
 ClipModel::~ClipModel() {
@@ -67,7 +71,7 @@ QHash<int, QByteArray> ClipModel::roleNames() const {
     return {{Id, "clipId"},           {Name, "clipName"},     {Path, "filePath"}, {Url, "fileUrl"},
             {Thumbnail, "thumbnail"}, {Duration, "duration"}, {Size, "fileSize"}, {Created, "created"},
             {Game, "game"},           {Favorite, "favorite"}, {Tags, "tags"},     {Missing, "missing"},
-            {Markers, "markers"}};
+            {Markers, "markers"},     {Kills, "kills"}};
 }
 QVariant ClipModel::data(const QModelIndex &i, int r) const {
     if (i.row() < 0 || i.row() >= rows_.size())
@@ -100,13 +104,25 @@ QVariant ClipModel::data(const QModelIndex &i, int r) const {
         return v["missing"];
     case Markers:
         return QJsonDocument::fromJson(v["markers"].toString().toUtf8()).array().toVariantList();
+    case Kills:
+        return QJsonDocument::fromJson(v["kills"].toString().toUtf8()).array().toVariantList();
     default:
         return {};
     }
 }
+const QString ClipModel::kKillCount = "COALESCE(json_array_length(NULLIF(kills,'')),0)";
+QString ClipModel::orderBy(const QString &order) {
+    if (order == "kills")
+        return " ORDER BY " + kKillCount + " DESC, created DESC, id DESC";
+    if (order == "name")
+        return " ORDER BY name COLLATE NOCASE ASC, id DESC";
+    // Only known columns reach the query.
+    return " ORDER BY " + (order == "duration" || order == "size" ? order : QString("created")) + " DESC, id DESC";
+}
 QString ClipModel::where() const {
     return " WHERE (name LIKE :search ESCAPE '!' OR game LIKE :search ESCAPE '!' OR tags LIKE :search ESCAPE '!')" +
-           QString(favorites_ ? " AND favorite=1" : "") + QString(game_.isNull() ? "" : " AND game=:game");
+           QString(favorites_ ? " AND favorite=1" : "") + QString(game_.isNull() ? "" : " AND game=:game") +
+           (minKills_ > 0 ? " AND " + kKillCount + ">=" + QString::number(minKills_) : QString());
 }
 QString ClipModel::pattern() const {
     return likePattern(search_);
@@ -139,11 +155,18 @@ QHash<QString, qint64> ClipModel::knownFiles() const {
     return known;
 }
 QVariantMap ClipModel::byPath(const QString &path) const {
-    QSqlQuery q(db_);
-    q.prepare("SELECT * FROM clips WHERE REPLACE(path,'\\','/')=? COLLATE NOCASE LIMIT 1");
-    q.addBindValue(QDir::fromNativeSeparators(path));
+    // Compared here, not in SQL: NOCASE only knows ASCII, and a user folder may well be called "Loïc".
+    const QString wanted = QDir::fromNativeSeparators(path);
     QVariantMap m;
-    if (!q.exec() || !q.next())
+    QSqlQuery q(db_);
+    int id = -1;
+    if (q.exec("SELECT id,path FROM clips"))
+        while (id < 0 && q.next())
+            if (QDir::fromNativeSeparators(q.value(1).toString()).compare(wanted, Qt::CaseInsensitive) == 0)
+                id = q.value(0).toInt();
+    q.prepare("SELECT * FROM clips WHERE id=?");
+    q.addBindValue(id);
+    if (id < 0 || !q.exec() || !q.next())
         return m;
     auto r = q.record();
     for (int i = 0; i < r.count(); ++i)
@@ -151,10 +174,11 @@ QVariantMap ClipModel::byPath(const QString &path) const {
     m["missing"] = !QFileInfo::exists(m["path"].toString());
     return m;
 }
-void ClipModel::filter(QString s, QString o, bool f) {
+void ClipModel::filter(QString s, QString o, bool f, int minKills) {
     search_ = s;
-    order_ = QStringList{"created", "duration", "size", "name"}.contains(o) ? o : "created";
+    order_ = o;
     favorites_ = f;
+    minKills_ = minKills;
     reload();
 }
 void ClipModel::filterGame(QString game) {
@@ -197,8 +221,7 @@ void ClipModel::fetchMore(const QModelIndex &p) {
     if (p.isValid())
         return;
     QSqlQuery q(db_);
-    q.prepare("SELECT * FROM clips" + where() + " ORDER BY " + order_ +
-              (order_ == "name" ? " ASC" : " DESC") + " LIMIT 100 OFFSET :offset");
+    q.prepare("SELECT * FROM clips" + where() + orderBy(order_) + " LIMIT 100 OFFSET :offset");
     q.bindValue(":search", pattern());
     if (!game_.isNull())
         q.bindValue(":game", game_);
@@ -246,14 +269,16 @@ QVariantMap ClipModel::get(int i) const {
 }
 void ClipModel::upsert(const QVariantMap &m) {
     QSqlQuery q(db_);
-    q.prepare("INSERT INTO clips(path,name,duration,size,created,game,markers) "
-              "VALUES(:path,:name,:duration,:size,:created,COALESCE(:game,''),:markers) "
+    q.prepare("INSERT INTO clips(path,name,duration,size,created,game,markers,kills) "
+              "VALUES(:path,:name,:duration,:size,:created,COALESCE(:game,''),:markers,:kills) "
               "ON CONFLICT(path) DO UPDATE SET "
               "duration=excluded.duration,size=excluded.size,"
-              "markers=CASE WHEN excluded.markers<>'' THEN excluded.markers ELSE markers END");
+              "markers=CASE WHEN excluded.markers<>'' THEN excluded.markers ELSE markers END,"
+              "kills=CASE WHEN excluded.kills<>'' THEN excluded.kills ELSE kills END");
     for (auto key : QStringList{"path", "name", "duration", "size", "created", "game"})
         q.bindValue(":" + key, m.value(key));
-    q.bindValue(":markers", m.value("markers").toString());
+    for (auto key : QStringList{"markers", "kills"})
+        q.bindValue(":" + key, m.value(key).toString());
     if (!q.exec()) {
         emit failure(q.lastError().text());
         return;
@@ -261,9 +286,10 @@ void ClipModel::upsert(const QVariantMap &m) {
     for (int i = 0; i < rows_.size(); ++i)
         if (rows_[i]["path"] == m.value("path")) {
             QVariantMap values{{"duration", m.value("duration")}, {"size", m.value("size")}, {"missing", false}};
-            if (!m.value("markers").toString().isEmpty())
-                values["markers"] = m.value("markers");
-            patch(i, values, {Duration, Size, Missing, Markers});
+            for (auto key : QStringList{"markers", "kills"})
+                if (!m.value(key).toString().isEmpty())
+                    values[key] = m.value(key);
+            patch(i, values, {Duration, Size, Missing, Markers, Kills});
             return;
         }
     reload();

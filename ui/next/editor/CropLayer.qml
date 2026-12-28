@@ -4,7 +4,7 @@ import "sharing.js" as Sharing
 
 // Crop frame over the video, in fractions of the picture. Saved in the project when a gesture ends.
 Item {
-    id: layer
+    id: cropper
     property string ratio: "source"
     property real shape: 16 / 9
     property real cx: 0
@@ -41,7 +41,7 @@ Item {
     Connections {
         target: appController
         function onEditChanged() {
-            layer.sync();
+            cropper.sync();
         }
     }
     Repeater { // dimmed area: above, below, left, right
@@ -49,17 +49,17 @@ Item {
         Rectangle {
             required property int index
             color: "#b8080809"
-            x: index === 3 ? layer.boxX + layer.boxWidth : 0
-            y: index === 0 ? 0 : index === 1 ? layer.boxY + layer.boxHeight : layer.boxY
-            width: index < 2 ? layer.width : index === 2 ? layer.boxX : layer.width - x
-            height: index === 0 ? layer.boxY : index === 1 ? layer.height - y : layer.boxHeight
+            x: index === 3 ? cropper.boxX + cropper.boxWidth : 0
+            y: index === 0 ? 0 : index === 1 ? cropper.boxY + cropper.boxHeight : cropper.boxY
+            width: index < 2 ? cropper.width : index === 2 ? cropper.boxX : cropper.width - x
+            height: index === 0 ? cropper.boxY : index === 1 ? cropper.height - y : cropper.boxHeight
         }
     }
     Rectangle {
-        x: layer.boxX
-        y: layer.boxY
-        width: layer.boxWidth
-        height: layer.boxHeight
+        x: cropper.boxX
+        y: cropper.boxY
+        width: cropper.boxWidth
+        height: cropper.boxHeight
         color: "transparent"
         border.width: 2
         border.color: Theme.accent
@@ -67,10 +67,10 @@ Item {
             id: move
             target: null
             cursorShape: Qt.SizeAllCursor
-            onActiveChanged: layer.began(active)
+            onActiveChanged: cropper.began(active)
             onTranslationChanged: if (active) {
-                layer.cx = Math.max(0, Math.min(1 - layer.cw, layer.start[0] + translation.x / layer.width));
-                layer.cy = Math.max(0, Math.min(1 - layer.ch, layer.start[1] + translation.y / layer.height));
+                cropper.cx = Math.max(0, Math.min(1 - cropper.cw, cropper.start[0] + translation.x / cropper.width));
+                cropper.cy = Math.max(0, Math.min(1 - cropper.ch, cropper.start[1] + translation.y / cropper.height));
             }
         }
         Item {
@@ -96,16 +96,16 @@ Item {
                 id: resize
                 target: null
                 cursorShape: Qt.SizeFDiagCursor
-                onActiveChanged: layer.began(active)
+                onActiveChanged: cropper.began(active)
                 onTranslationChanged: if (active) {
-                    let w = Math.max(0.12, Math.min(1 - layer.cx, layer.start[2] + translation.x / layer.width));
-                    let h = Math.max(0.12, Math.min(1 - layer.cy, layer.start[3] + translation.y / layer.height));
-                    if (layer.wanted > 0) {
-                        w = Math.min(w, (1 - layer.cy) * layer.wanted / layer.shape);
-                        h = w * layer.shape / layer.wanted;
+                    let w = Math.max(0.12, Math.min(1 - cropper.cx, cropper.start[2] + translation.x / cropper.width));
+                    let h = Math.max(0.12, Math.min(1 - cropper.cy, cropper.start[3] + translation.y / cropper.height));
+                    if (cropper.wanted > 0) {
+                        w = Math.min(w, (1 - cropper.cy) * cropper.wanted / cropper.shape);
+                        h = w * cropper.shape / cropper.wanted;
                     }
-                    layer.cw = w;
-                    layer.ch = h;
+                    cropper.cw = w;
+                    cropper.ch = h;
                 }
             }
         }

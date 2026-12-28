@@ -52,6 +52,7 @@ Popup {
             running && { name: "Garder tout le replay", icon: "check", keys: appController.keyName(key.saveKey | 0x40000), run: () => appController.saveFull() },
             { name: running ? "Mettre le replay en pause" : "Activer le replay", icon: running ? "pause" : "play", run: () => running ? appController.stop() : appController.start() },
             unsorted.length && { name: "Trier la dernière partie, " + unsorted.length + " à voir", icon: "list", run: () => palette.sortRequested(unsorted) },
+            { name: "Voir les clips avec des kills", icon: "target", run: () => { palette.library.show({ minKills: 1 }); window.page = 1; } },
             { name: "Voir les favoris", icon: "star", run: () => { palette.library.show({ favorites: true }); window.page = 1; } },
             { name: "Importer une vidéo", icon: "plus", run: () => appController.importVideos() },
             { name: "Lire tous les clips à la suite", icon: "list", run: () => window.playClips(palette.library.clips.filter(c => !c.missing).reverse()) },

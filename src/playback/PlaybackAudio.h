@@ -14,6 +14,9 @@ class PlaybackAudio : public QObject {
   public:
     explicit PlaybackAudio(QObject *parent = nullptr);
     ~PlaybackAudio();
+    // Lists the audio devices in the background: the first listing takes over a second and would otherwise freeze
+    // the interface when the first clip plays. Call it once from the interface thread.
+    static void prepare();
     QObject *mediaPlayer() const {
         return player_;
     }

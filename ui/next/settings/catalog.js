@@ -38,6 +38,15 @@ const SECTIONS = [
         { key: "alwaysReplay", label: "Activer le replay à l'ouverture de ClipForge", type: "switch" },
         { key: "autoCapture", label: "Activer le replay quand un de mes jeux démarre", type: "switch" }
     ] },
+    { id: "kills", name: "Kills", rows: [
+        { key: "killDetection", label: "Repérer mes kills", type: "switch", help: "Ils apparaissent en rouge sur la barre de lecture des clips. Rien n'est lu dans la mémoire du jeu." },
+        { key: "playerNames", label: "Mes pseudos en jeu", type: "text", placeholder: "Pseudo1, Pseudo2", when: c => c.killDetection, help: "killStatus" },
+        { key: "killAutoClip", label: "Garder un clip à chaque kill", type: "switch", when: c => c.killDetection, help: "Les kills rapprochés vont dans le même clip. Le replay doit être actif." },
+        { key: "killMinimum", label: "À partir de", type: "seg", when: c => c.killDetection && c.killAutoClip, options: [1, 2, 3, 4, 5].map(v => ({ value: v, name: v > 1 ? v + " kills" : "1 kill" })) },
+        { key: "killBefore", label: "Garder avant le premier kill", type: "range", from: 3, to: 60, step: 1, format: seconds, when: c => c.killDetection && c.killAutoClip },
+        { key: "killAfter", label: "Garder après le dernier kill", type: "range", from: 2, to: 30, step: 1, format: seconds, when: c => c.killDetection && c.killAutoClip },
+        { key: "killGames", label: "Jeux pris en charge", type: "info", when: c => c.killDetection, help: "killGames" }
+    ] },
     { id: "video", name: "Vidéo", rows: [
         { key: "resolution", label: "Résolution", type: "seg", options: resolutions, help: c => c.height && !resolutions.some(r => r.value === c.height && widths[r.value] === c.width) ? "Actuellement " + c.width + " × " + c.height + "." : "",
           get: c => widths[c.height] === c.width ? c.height : -1, set: v => ({ width: widths[v], height: v }) },

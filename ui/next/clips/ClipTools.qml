@@ -9,7 +9,7 @@ import "../controls"
 RowLayout {
     id: tools
     required property var library
-    readonly property var orders: ({ created: "Date", duration: "Durée", size: "Taille", name: "Nom" })
+    readonly property var orders: ({ created: "Date", duration: "Durée", size: "Taille", name: "Nom", kills: "Kills" })
     spacing: 6
     Flickable {
         Layout.fillWidth: true
@@ -38,7 +38,7 @@ RowLayout {
             Chip {
                 text: "Tous"
                 count: tools.library.totals.count
-                active: tools.library.game === "*" && !tools.library.favorites
+                active: tools.library.game === "*" && !tools.library.favorites && !tools.library.minKills
                 onClicked: tools.library.show({ query: tools.library.query })
             }
             Chip {
@@ -48,8 +48,29 @@ RowLayout {
                 active: tools.library.favorites
                 onClicked: tools.library.favorites = !tools.library.favorites
             }
+            Chip {
+                id: kills
+                visible: tools.library.totals.kills > 0 || active
+                iconName: "target"
+                text: tools.library.minKills > 1 ? tools.library.minKills + " kills et plus" : "Avec kills"
+                count: tools.library.minKills > 1 ? -1 : tools.library.totals.kills
+                endIcon: "down"
+                active: tools.library.minKills > 0
+                onClicked: killMenu.popup(kills, 0, kills.height + 6)
+                CMenu {
+                    id: killMenu
+                    Repeater {
+                        model: 6
+                        CMenuItem {
+                            required property int index
+                            text: (["Tous les clips", "Au moins 1 kill"][index] || index + " kills et plus") + (tools.library.minKills === index ? "  ✓" : "")
+                            onTriggered: tools.library.minKills = index
+                        }
+                    }
+                }
+            }
             Repeater {
-                model: clipLibrary.gameList
+                model: tools.library.games
                 Chip {
                     required property var modelData
                     text: modelData.game || "Sans jeu"

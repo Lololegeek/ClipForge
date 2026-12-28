@@ -53,7 +53,7 @@ Item {
                         if (!s)
                             return "";
                         const from = Format.hour(s.start), to = Format.hour(s.end);
-                        return [Format.gameName(s.game), head.live ? "depuis " + from : from === to ? from : from + " à " + to, Format.plural(s.clips.length, "clip"), Theme.size(s.bytes)].join(" · ");
+                        return [Format.gameName(s.game), head.live ? "depuis " + from : from === to ? from : from + " à " + to, Format.plural(s.clips.length, "clip"), s.kills ? Format.plural(s.kills, "kill") : "", Theme.size(s.bytes)].filter(t => t).join(" · ");
                     }
                     color: Theme.secondary
                     font.family: Theme.font

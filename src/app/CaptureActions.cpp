@@ -50,7 +50,7 @@ void Controller::saveReplay() {
 void Controller::saveFull() {
     requestClip(0);
 }
-void Controller::requestClip(double seconds) {
+void Controller::requestClip(double seconds, const QString &title) {
     if (state_ != "Buffering" && state_ != "Recording" && state_ != "Saving") {
         notify("Activez d'abord l'Instant Replay.", true);
         toast("Replay inactif", "Activez l'Instant Replay pour clipper.", Overlay::Error);
@@ -59,9 +59,10 @@ void Controller::requestClip(double seconds) {
     // One clip at a time and at most one request per 1.5 s: mashing the key must not queue dozens of files.
     if (state_ == "Saving" || !gate(saveGate_, 1500))
         return;
+    burst_.clear(); // these kills are in this clip
     const bool shortened = seconds > 0 && seconds < settings_.replaySeconds;
     pendingClips_ << PendingClip{shortened ? seconds : 0, QDateTime::currentMSecsSinceEpoch(), currentGameName()};
-    toast("Clip en cours…",
+    toast(title.isEmpty() ? "Clip en cours…" : title,
           shortened ? QString("Sauvegarde des %1 dernières secondes").arg(int(seconds)) : "Sauvegarde de tout le tampon",
           Overlay::Progress);
     QMetaObject::invokeMethod(engine_, &ObsEngine::saveReplay);
@@ -127,11 +128,14 @@ void Controller::clipSaved(QString p) {
     if (settings_.discordAuto && !settings_.discordWebhook.trimmed().isEmpty())
         discordQueue_.insert(QFileInfo(p).absoluteFilePath());
     const double window = clip.keep > 0 ? clip.keep : settings_.replaySeconds;
-    QVariantList offsets;
-    for (auto m : markers_)
-        if (m <= clip.at && clip.at - m <= window * 1000)
-            offsets << double(clip.at - m) / 1000.0;
-    clipMarkers_[QFileInfo(p).absoluteFilePath()] = offsets;
+    auto offsets = [&](const QVector<qint64> &times) {
+        QVariantList list;
+        for (auto t : times)
+            if (t <= clip.at && clip.at - t <= window * 1000)
+                list << double(clip.at - t) / 1000.0;
+        return list;
+    };
+    clipMoments_[QFileInfo(p).absoluteFilePath()] = {offsets(markers_), offsets(killTimes_)};
     if (settings_.saveSound)
         MessageBeep(MB_OK);
     // OBS writes an MP4 that becomes a .cfclip a few seconds later: announce the name the clip keeps.
@@ -157,27 +161,31 @@ void Controller::clipImported(QVariantMap data) {
     const bool justSaved = packQueue_.remove(imported);
     if (justSaved) // after autoDiscord, which may still be reading the MP4
         packWhenReady(imported, data["game"].toString());
-    const auto it = clipMarkers_.find(QFileInfo(data["path"].toString()).absoluteFilePath());
+    const auto it = clipMoments_.find(QFileInfo(data["path"].toString()).absoluteFilePath());
     auto announce = [&] {
         if (justSaved)
             emit clipReady(library_.byPath(imported)["id"].toInt());
     };
-    if (it == clipMarkers_.end()) {
+    if (it == clipMoments_.end()) {
         library_.upsert(data);
         announce();
         return;
     }
-    // Markers were measured back from the key press, which is the end of the saved file.
+    // Moments were measured back from the key press, which is the end of the saved file.
     const double duration = data["duration"].toDouble();
-    QJsonArray markers;
-    for (const auto &offset : *it) {
-        const double at = duration - offset.toDouble();
-        if (at >= 0)
-            markers << std::round(at * 100) / 100;
-    }
-    clipMarkers_.erase(it);
-    if (!markers.isEmpty())
-        data["markers"] = QString::fromUtf8(QJsonDocument(markers).toJson(QJsonDocument::Compact));
+    auto store = [&](const char *key, const QVariantList &offsets) {
+        QJsonArray list;
+        for (const auto &offset : offsets) {
+            const double at = duration - offset.toDouble();
+            if (at >= 0)
+                list << std::round(at * 100) / 100;
+        }
+        if (!list.isEmpty())
+            data[key] = QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
+    };
+    store("markers", it->markers);
+    store("kills", it->kills);
+    clipMoments_.erase(it);
     library_.upsert(data);
     announce();
     cleanupLibrary();
@@ -295,6 +303,7 @@ bool Controller::save(const Settings &saved, bool quiet) {
         pttTimer_.stop();
         setMicMuted(s.pushToTalk);
     }
+    configureKills();
     cleanupLibrary();
     emit changed();
     if (restart) {

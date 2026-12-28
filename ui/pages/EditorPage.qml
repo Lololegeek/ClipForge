@@ -34,6 +34,8 @@ ColumnLayout {
     onToolsChanged: if (!tools)
         cropping = false
     readonly property var markers: appController.selected.markers || []
+    readonly property var kills: appController.selected.kills || []
+    readonly property var moments: markers.concat(kills)
     readonly property bool separateAudio: (appController.edit.audioTracks || 1) >= 3
     // Export presets: index 0 uses the manual resolution / FPS / codec choices.
     readonly property var presets: [
@@ -71,8 +73,8 @@ ColumnLayout {
     }
     function nextMarker(forward) {
         var now = player.position / 1000, best = -1;
-        for (var i = 0; i < markers.length; ++i) {
-            var m = markers[i];
+        for (var i = 0; i < moments.length; ++i) {
+            var m = moments[i];
             if (forward ? (m > now + 0.2 && (best < 0 || m < best)) : (m < now - 0.2 && (best < 0 || m > best)))
                 best = m;
         }
@@ -215,12 +217,12 @@ ColumnLayout {
     }
     Shortcut {
         sequence: "N"
-        enabled: editor.hasClip && editor.markers.length > 0
+        enabled: editor.hasClip && editor.moments.length > 0
         onActivated: editor.nextMarker(true)
     }
     Shortcut {
         sequence: "Shift+N"
-        enabled: editor.hasClip && editor.markers.length > 0
+        enabled: editor.hasClip && editor.moments.length > 0
         onActivated: editor.nextMarker(false)
     }
     Shortcut {
@@ -564,6 +566,14 @@ ColumnLayout {
             to: Math.max(1, player.duration)
             value: player.position
             onMoved: playback.seek(value)
+            KillTicks {
+                anchors.verticalCenter: parent.verticalCenter
+                x: parent.leftPadding + 12
+                width: parent.availableWidth - 24
+                height: 14
+                kills: editor.kills
+                duration: editor.clipLength
+            }
         }
         CCombo {
             id: speed
@@ -633,8 +643,8 @@ ColumnLayout {
             Layout.fillWidth: true
         }
         Text {
-            visible: editor.markers.length > 0
-            text: editor.markers.length + (editor.markers.length > 1 ? " marqueurs" : " marqueur") + " · N / Maj+N pour y aller"
+            visible: editor.moments.length > 0
+            text: [editor.kills.length ? editor.kills.length + (editor.kills.length > 1 ? " kills" : " kill") : "", editor.markers.length ? editor.markers.length + (editor.markers.length > 1 ? " marqueurs" : " marqueur") : ""].filter(t => t).join(" · ") + " · N / Maj+N pour y aller"
             color: Theme.secondary
             font.pixelSize: 12
         }
@@ -681,6 +691,13 @@ ColumnLayout {
                     radius: 2
                     color: Theme.success
                 }
+            }
+            KillTicks {
+                y: -7
+                width: parent.width
+                height: parent.height + 14
+                kills: editor.kills
+                duration: editor.clipLength
             }
             // Playhead within the trim track.
             Rectangle {

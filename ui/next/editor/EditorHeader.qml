@@ -22,7 +22,7 @@ RowLayout {
     PushButton {
         Layout.leftMargin: 10
         Layout.topMargin: 8
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: 12
         quiet: true
         iconName: "back"
         tip: "Retour aux clips (Échap)"
