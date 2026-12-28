@@ -1,4 +1,5 @@
 #include "ObsEngine.h"
+#include "sources/SdrPicture.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -60,6 +61,7 @@ void ObsEngine::initialize() {
             obs_init_module(m);
     }
     obs_post_load_modules();
+    registerSdrPicture();
     qInfo("OBS modules loaded");
     QVariantList enc, sources, mics;
     const char *id = nullptr;

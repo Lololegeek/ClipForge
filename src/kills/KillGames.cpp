@@ -10,7 +10,7 @@ const QList<KillGame> &killGames() {
         {"Dota 2", {"dota2.exe"}, GameState},
         {"War Thunder", {"aces.exe"}, WarThunder, {}, {}, true},
         {"Minecraft Java", {"javaw.exe", "java.exe"}, Minecraft},
-        {"Valorant", {"valorant-win64-shipping.exe"}, Screen, {right}, {}, true},
+        {"Valorant", {"valorant-win64-shipping.exe"}, Screen, {right}, {}, true, true},
         {"Fortnite", {"fortniteclient-win64-shipping.exe"}, Screen, {left}, centre},
         {"Apex Legends", {"r5apex.exe", "r5apex_dx12.exe"}, Screen, {right}, centre},
         {"Overwatch 2", {"overwatch.exe"}, Screen, {right}, centre},

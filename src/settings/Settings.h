@@ -36,6 +36,8 @@ struct Settings {
     static Settings fromJson(const QJsonObject &o);
     QJsonObject json() const;
     QString validate() const;
+    // Seconds really kept in memory: automatic clips need room for a few kills in a row, even with a short replay.
+    int bufferSeconds() const;
     // 0×0 means "follow the screen resolution"; Controller::start resolves it to real pixels.
     bool native() const { return width == 0 && height == 0; }
     void repair(); // resets only the invalid fields to their defaults

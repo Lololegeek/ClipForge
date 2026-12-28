@@ -1,5 +1,6 @@
 // Kill detection: rules on made-up lines, then each source against a stand-in for the game.
 #include "kills/KillBurst.h"
+#include "settings/Settings.h"
 #include "kills/KillFeed.h"
 #include "kills/KillGames.h"
 #include "kills/KillText.h"
@@ -217,6 +218,40 @@ class KillTests : public QObject {
         QVERIFY(!cf::warThunderKill("Zephyr (Spitfire) set afire Kraken (Bf 109)", kMe));
         QVERIFY(!cf::warThunderKill("Kraken (Bf 109) shot down Zephyr (Spitfire)", kMe));
         QVERIFY(!cf::warThunderKill("Zephyr (Spitfire) has crashed.", kMe));
+    }
+    void whiteNamesOnStrips() {
+        // Valorant's feed: white names on turquoise and red strips, over a bright scene.
+        const QDir data(QFINDTESTDATA("data"));
+        if (!cf::TextReader().available() || !data.exists("feed_strips.png"))
+            QSKIP("no text recognition language, or no tests/data");
+        const QImage feed(data.filePath("feed_strips.png"));
+        cf::ScreenReader reader;
+        QSignalSpy kills(&reader, &cf::ScreenReader::killed);
+        reader.reset(kMe, true);
+        for (int scan = 0; scan < 7; ++scan) // as long as a line stays
+            reader.read({feed}, false, 1000 + scan * 700);
+        QCOMPARE(kills.count(), 3); // the kill of a team-mate and the player's own death do not count
+    }
+    void shortReplayKeepsASeries() {
+        cf::Settings s;
+        s.replaySeconds = 10;
+        s.killBefore = 10;
+        s.killAfter = 5;
+        QCOMPARE(s.bufferSeconds(), 10);
+        s.killAutoClip = true;
+        QCOMPARE(s.bufferSeconds(), 35);
+        s.replaySeconds = 60;
+        QCOMPARE(s.bufferSeconds(), 60);
+        s.replaySeconds = 10;
+        cf::KillBurst burst;
+        burst.setRules({1, s.killBefore, s.killAfter, s.bufferSeconds(), 2});
+        for (const qint64 at : {100000, 104000, 107500})
+            burst.add(at);
+        QVERIFY(!burst.take(114000));
+        const auto clip = burst.take(114500);
+        QVERIFY(clip);
+        QCOMPARE(clip->kills, 3);
+        QCOMPARE(clip->seconds, 24.5);
     }
     void closeKillsMakeOneClip() {
         cf::KillBurst burst;

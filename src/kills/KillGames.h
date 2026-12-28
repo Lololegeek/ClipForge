@@ -21,6 +21,7 @@ struct KillGame {
     QRectF banner{};
     // The player's name is required (otherwise the game tells who is playing, or the banner is enough).
     bool needsName = false;
+    bool whiteText = false; // names in white on a coloured strip, whatever the team
 };
 const QList<KillGame> &killGames();
 // The supported game of an executable path, or nullptr.

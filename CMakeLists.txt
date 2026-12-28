@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.4.0 LANGUAGES CXX)
+project(ClipForge VERSION 1.4.1 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -28,7 +28,8 @@ add_library(clipforge_core STATIC
  src/settings/Settings.cpp src/settings/Settings.h src/settings/Recommendation.cpp src/settings/Recommendation.h
  src/capture/ObsEngine.cpp src/capture/ObsEngine.h
  src/capture/sources/ObsSources.cpp src/capture/replay/ObsReplay.cpp src/capture/obs/ObsLifecycle.cpp
- src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h
+ src/capture/sources/SdrPicture.cpp src/capture/sources/SdrPicture.h
+ src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h src/platform/ScreenLight.cpp src/platform/ScreenLight.h
  src/platform/LaunchRequest.cpp src/platform/LaunchRequest.h src/platform/FileAssociation.cpp src/platform/FileAssociation.h
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
  src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
@@ -38,6 +39,7 @@ add_library(clipforge_core STATIC
  src/kills/KillGames.cpp src/kills/KillGames.h src/kills/PlayerName.cpp src/kills/PlayerName.h
  src/kills/KillFeed.cpp src/kills/KillFeed.h src/kills/KillText.cpp src/kills/KillText.h
  src/kills/KillBurst.cpp src/kills/KillBurst.h src/kills/KillSource.h src/kills/KillWatcher.cpp src/kills/KillWatcher.h
+ src/kills/sources/TextLook.cpp src/kills/sources/TextLook.h
  src/kills/sources/LocalApi.cpp src/kills/sources/LocalApi.h
  src/kills/sources/LeagueSource.cpp src/kills/sources/LeagueSource.h
  src/kills/sources/WarThunderSource.cpp src/kills/sources/WarThunderSource.h
@@ -61,7 +63,7 @@ set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the ric
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.4.0"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.4.1"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES

@@ -50,7 +50,7 @@ void Controller::saveReplay() {
 void Controller::saveFull() {
     requestClip(0);
 }
-void Controller::requestClip(double seconds, const QString &title) {
+void Controller::requestClip(double seconds, const QString &title, const QString &game) {
     if (state_ != "Buffering" && state_ != "Recording" && state_ != "Saving") {
         notify("Activez d'abord l'Instant Replay.", true);
         toast("Replay inactif", "Activez l'Instant Replay pour clipper.", Overlay::Error);
@@ -60,8 +60,11 @@ void Controller::requestClip(double seconds, const QString &title) {
     if (state_ == "Saving" || !gate(saveGate_, 1500))
         return;
     burst_.clear(); // these kills are in this clip
-    const bool shortened = seconds > 0 && seconds < settings_.replaySeconds;
-    pendingClips_ << PendingClip{shortened ? seconds : 0, QDateTime::currentMSecsSinceEpoch(), currentGameName()};
+    if (seconds <= 0)
+        seconds = settings_.replaySeconds; // the memory may hold more, for the automatic clips
+    const bool shortened = seconds < settings_.bufferSeconds();
+    lastClipAt_ = QDateTime::currentMSecsSinceEpoch();
+    pendingClips_ << PendingClip{shortened ? seconds : 0, lastClipAt_, game.isEmpty() ? currentGameName() : game};
     toast(title.isEmpty() ? "Clip en cours…" : title,
           shortened ? QString("Sauvegarde des %1 dernières secondes").arg(int(seconds)) : "Sauvegarde de tout le tampon",
           Overlay::Progress);
@@ -127,7 +130,7 @@ void Controller::clipSaved(QString p) {
         packQueue_.insert(QFileInfo(p).absoluteFilePath());
     if (settings_.discordAuto && !settings_.discordWebhook.trimmed().isEmpty())
         discordQueue_.insert(QFileInfo(p).absoluteFilePath());
-    const double window = clip.keep > 0 ? clip.keep : settings_.replaySeconds;
+    const double window = clip.keep > 0 ? clip.keep : settings_.bufferSeconds();
     auto offsets = [&](const QVector<qint64> &times) {
         QVariantList list;
         for (auto t : times)
@@ -249,6 +252,7 @@ static QJsonObject captureKey(const Settings &x) {
     for (const auto &k : Settings::appKeys())
         o.remove(k);
     o.remove("clipSeconds");
+    o["buffer"] = x.bufferSeconds();
     o["clips"] = x.clips; // the replay writes there: a new folder needs a restart
     o["temporary"] = x.temporary;
     return o;

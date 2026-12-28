@@ -1,4 +1,6 @@
+#include "SdrPicture.h"
 #include "capture/ObsEngine.h"
+#include "platform/ScreenLight.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -10,6 +12,17 @@
 #include <psapi.h>
 #include <windows.h>
 namespace cf {
+// libobs needs the brightness of SDR white to read an HDR screen: without it the picture is black, and with the
+// wrong one it is too dark or too bright. It is asked again now and then, as the user can change it in Windows.
+void ObsEngine::matchScreenLight() {
+    const float found = settings_.mode == "display" ? sdrWhiteNits(settings_.target) : sdrWhiteNitsOf(settings_.target.section(':', 2));
+    const float nits = found > 0 ? found : 300.f; // OBS's own default; unused on an SDR screen
+    if (nits == whiteNits_ && obs_get_video_sdr_white_level() == nits)
+        return;
+    whiteNits_ = nits;
+    obs_set_video_levels(nits, 1000.f);
+    qInfo("Screen: %s, SDR white at %.0f nits", found > 0 ? "HDR" : "SDR", nits);
+}
 void ObsEngine::start(Settings s) {
     if (!initialized_) {
         error("Moteur indisponible.");
@@ -51,6 +64,7 @@ void ObsEngine::start(Settings s) {
         error("Initialisation Direct3D 11 impossible pour cette résolution/fréquence.");
         return;
     }
+    matchScreenLight();
     obs_audio_info ai{};
     ai.samples_per_sec = 48000;
     ai.speakers = SPEAKERS_STEREO;
@@ -77,9 +91,6 @@ void ObsEngine::start(Settings s) {
             obs_properties_destroy(props);
         }
         obs_data_set_int(data, "method", wgc ? 2 : 1);
-        // On an HDR-flagged monitor (or with Windows HDR on) every display capture comes out fully black unless
-        // forced to SDR, with either method.
-        obs_data_set_bool(data, "force_sdr", true);
         captureMethod_ = wgc ? "Écran · Windows Graphics Capture" : "Écran · DXGI (repli WGC indisponible)";
     } else {
         obs_data_set_string(data, "window", s.target.toUtf8().constData());
@@ -97,8 +108,6 @@ void ObsEngine::start(Settings s) {
                 obs_properties_destroy(props);
             }
             obs_data_set_int(data, "method", wgc ? 2 : 1);
-            // Black picture otherwise on an HDR monitor, as for the display above.
-            obs_data_set_bool(data, "force_sdr", true);
             captureMethod_ =
                 wgc ? "Fenêtre · Windows Graphics Capture" : "Fenêtre · BitBlt (repli WGC indisponible)";
         } else {
@@ -115,6 +124,7 @@ void ObsEngine::start(Settings s) {
         error("Cette source de capture n'est pas disponible. Essayez Écran ou Fenêtre.");
         return;
     }
+    keepSdrPicture(source_);
     scene_ = obs_scene_create_private("ClipForge scene");
     auto item = obs_scene_add(scene_, source_);
     vec2 bounds{float(s.width), float(s.height)};
@@ -212,6 +222,7 @@ bool ObsEngine::fallbackGameToWindow() {
     obs_data_release(data);
     if (!replacement)
         return false;
+    keepSdrPicture(replacement);
     if (auto old = obs_scene_find_source(scene_, obs_source_get_name(source_)))
         obs_sceneitem_remove(old);
     auto item = obs_scene_add(scene_, replacement);

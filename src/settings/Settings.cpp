@@ -137,6 +137,10 @@ Settings Settings::fromJson(const QJsonObject &o) {
 #undef B
     return s;
 }
+int Settings::bufferSeconds() const {
+    constexpr int kSeries = 20; // seconds a series of kills may last
+    return killDetection && killAutoClip ? std::max(replaySeconds, killBefore + kSeries + killAfter) : replaySeconds;
+}
 QString Settings::validate() const {
     if (clips.isEmpty() || !QDir::isAbsolutePath(clips))
         return "Choisissez un dossier de clips absolu.";

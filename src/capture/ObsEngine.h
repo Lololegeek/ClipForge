@@ -38,7 +38,8 @@ class ObsEngine : public QObject {
     QString runtime_, config_, recordPath_, encoderName_, captureMethod_;
     Settings settings_;
     bool initialized_ = false, recording_ = false, stopping_ = false, saving_ = false, sourceWarned_ = false, gameFallback_ = false;
-    int queuedSaves_ = 0;
+    int queuedSaves_ = 0, lightTicks_ = 0;
+    float whiteNits_ = 0;
     std::atomic<quint64> replayGeneration_{0};
     QElapsedTimer elapsed_, saveElapsed_;
     QElapsedTimer replayUp_;          // restarted when the replay output starts: the capture warms up before it
@@ -57,6 +58,7 @@ class ObsEngine : public QObject {
     bool fallbackToSoftware();
     void releasePipeline();
     bool fallbackGameToWindow();
+    void matchScreenLight();
     void requestSave();
     void handleSaved();
     void handleStopped(bool replay, int code);

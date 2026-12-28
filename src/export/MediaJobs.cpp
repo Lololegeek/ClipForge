@@ -379,8 +379,10 @@ void MediaJobs::trimTail(QString path, double seconds) {
     });
     connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
             [done](int code, QProcess::ExitStatus status) { done(code == 0 && status == QProcess::NormalExit); });
+    // make_zero: the clip openly starts on the keyframe before the cut (2 s earlier at most). Otherwise the MP4 hides
+    // these pictures, a .cfclip cannot, and the packed clip is refused because its length differs.
     p->start(tool("ffmpeg"), {"-v", "error", "-nostdin", "-y", "-sseof", QString::number(-seconds, 'f', 3), "-i",
-                              path, "-map", "0", "-c", "copy", "-movflags", "+faststart", temp});
+                              path, "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", temp});
 }
 void MediaJobs::shrink(QString source, double seconds, double maxMB, QString dest) {
     // Same budget as the "Discord" export preset: 4 % container margin, 96 kbit/s audio, lower resolution when tight.
