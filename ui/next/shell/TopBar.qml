@@ -15,7 +15,7 @@ Rectangle {
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.rightMargin: 3 * windowFrame.buttonWidth + 10
         spacing: 4
         AbstractButton {
             implicitWidth: brand.width + 16

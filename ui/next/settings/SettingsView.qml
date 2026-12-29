@@ -13,11 +13,15 @@ FocusScope {
     property string wanted: ""  // setting to show and point at
     property string section: "capture"
     readonly property alias draft: draft
+    // Must not read the values: the rows would be made again at each change, under the pointer.
     readonly property var sections: {
-        const q = Format.fold(filter.text.trim()), c = draft.values;
+        const q = Format.fold(filter.text.trim());
         if (!q)
             return Catalog.SECTIONS.filter(s => s.id === section);
-        return Catalog.SECTIONS.map(s => ({ id: s.id, name: s.name, rows: s.rows.filter(r => Format.fold(r.label + " " + s.name).includes(q)) })).filter(s => s.rows.some(r => Catalog.shown(r, c)));
+        return Catalog.SECTIONS.map(s => ({ id: s.id, name: s.name, rows: s.rows.filter(r => Format.fold(r.label + " " + s.name).includes(q)) })).filter(s => s.rows.length);
+    }
+    function filled(section) {
+        return section.rows.some(r => Catalog.shown(r, draft.values));
     }
     SettingsDraft {
         id: draft
@@ -215,6 +219,7 @@ FocusScope {
                     ColumnLayout {
                         id: block
                         required property var modelData
+                        visible: settings.filled(modelData)
                         Layout.fillWidth: true
                         spacing: 0
                         Text {
@@ -248,7 +253,7 @@ FocusScope {
                     }
                 }
                 Text {
-                    visible: settings.sections.length === 0
+                    visible: !settings.sections.some(settings.filled)
                     text: "Aucun réglage pour « " + filter.text.trim() + " »"
                     color: Theme.secondary
                     font.family: Theme.font

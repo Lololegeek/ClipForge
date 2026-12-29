@@ -1,6 +1,5 @@
 #pragma once
 #include <QElapsedTimer>
-#include <QPropertyAnimation>
 #include <QTimer>
 #include <QWidget>
 namespace cf {
@@ -18,9 +17,13 @@ class Overlay : public QWidget {
   private:
     QString title_, subtitle_;
     Kind kind_ = Info;
-    QTimer hide_, spin_;
-    QElapsedTimer clock_;
-    QPropertyAnimation fade_;
+    QTimer hide_, spin_, fade_;
+    QElapsedTimer clock_, fadeClock_;
+    double fadeFrom_ = 0, fadeTo_ = 0;
+    int fadeTime_ = 0;
+    // On its own clock: Qt's animations follow the frames of the main window, which nearly stop behind a game.
+    void fade(double to, int ms);
+    void fadeStep();
     void place();
     void dismiss();
 };

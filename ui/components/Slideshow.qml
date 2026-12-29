@@ -348,6 +348,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 16
+            anchors.topMargin: (show.fullscreen ? 0 : windowFrame.height) + 16
             spacing: 4
             readonly property int n: Math.min(show.clips.length, 40)
             Repeater {
@@ -408,6 +409,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 16
+            anchors.topMargin: (show.fullscreen ? 0 : windowFrame.height) + 16
             spacing: 4
             visible: show.statPage < show.slides.length
             Repeater {

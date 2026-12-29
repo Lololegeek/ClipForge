@@ -108,6 +108,7 @@ FocusScope {
         id: page
         anchors.fill: parent
         anchors.margins: 22
+        anchors.topMargin: windowFrame.height + 6 // under the window buttons
         anchors.leftMargin: 40
         anchors.rightMargin: 40
         spacing: 0

@@ -10,6 +10,17 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.5.0",
+    date: "29 décembre 2026",
+    summary: "Une barre de titre aux couleurs de ClipForge, et des réglages qui répondent à chaque clic.",
+    changes: [
+      "Nouveau : ClipForge a sa propre barre de titre, dans les deux interfaces. Déplacer, redimensionner ou agrandir la fenêtre d’un double-clic marche comme avant.",
+      "Correction : dans la nouvelle interface, les réglages comme le nombre de kills ou les secondes à garder ne ratent plus de clics ni de glissés.",
+      "La notification en haut à gauche repasse devant les autres fenêtres à chaque clip, et ne dépend plus de l’affichage de la fenêtre principale.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.5.0",
+  },
+  {
     version: "1.4.1",
     date: "28 décembre 2026",
     summary: "Des couleurs justes sur les écrans HDR, et des kills bien mieux repérés.",

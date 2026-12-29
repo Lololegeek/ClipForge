@@ -21,10 +21,11 @@ Rectangle {
         anchors.margins: 3
         spacing: 2
         Repeater {
-            model: control.rows
+            model: control.rows.length // not the rows: a new list with the same choices keeps the buttons
             delegate: AbstractButton {
                 id: cell
-                required property var modelData
+                required property int index
+                readonly property var modelData: control.rows[index] || ({})
                 readonly property bool current: control.value === modelData.value
                 Layout.fillHeight: true
                 Layout.fillWidth: control.fill
@@ -32,7 +33,7 @@ Rectangle {
                 implicitWidth: label.implicitWidth + 24
                 enabled: modelData.available !== false
                 hoverEnabled: true
-                Accessible.name: modelData.name
+                Accessible.name: modelData.name || ""
                 Accessible.checked: current
                 onClicked: if (!current)
                     control.picked(modelData.value)
@@ -41,7 +42,7 @@ Rectangle {
                 }
                 contentItem: Text {
                     id: label
-                    text: cell.modelData.name
+                    text: cell.modelData.name || ""
                     color: !cell.enabled ? "#5c5c65" : cell.current || cell.hovered ? Theme.text : Theme.secondary
                     font.family: Theme.font
                     font.pixelSize: 13

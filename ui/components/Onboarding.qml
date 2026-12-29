@@ -376,6 +376,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 28
+        anchors.topMargin: windowFrame.height + 10
         visible: !root.last
         text: "Passer le guide"
         onClicked: root.finish(false)
@@ -384,6 +385,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: 36
+        anchors.topMargin: windowFrame.height + 18
         text: "Étape " + (root.step + 1) + " sur " + root.steps.length
         color: Theme.secondary
         font.pixelSize: 13

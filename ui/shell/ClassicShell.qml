@@ -91,6 +91,10 @@ RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: 0
+        Item { // title bar: the window buttons are drawn by App.qml
+            visible: !window.immersive
+            Layout.preferredHeight: windowFrame.height
+        }
         Rectangle {
             visible: !window.immersive
             Layout.fillWidth: true
