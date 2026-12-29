@@ -153,7 +153,7 @@ export function DownloadPanel() {
         <ul className="text-muted mt-10 grid max-w-md gap-2 text-sm">
           <li>Windows x64, installation par utilisateur, sans droits administrateur.</li>
           <li>Aucun compte, aucune activation en ligne.</li>
-          <li>Windows 10 et machine vierge : pas encore vérifiés.</li>
+          <li>Windows 10 et 11, vérifié aussi sur une machine vierge.</li>
         </ul>
       </div>
 

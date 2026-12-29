@@ -12,7 +12,7 @@ const FAQ = [
   },
   {
     q: "Ça marche avec mon jeu et son anti-triche ?",
-    a: "Ce n’est pas vérifié sur de vrais jeux. ClipForge utilise des méthodes de capture standard (DXGI, Windows Graphics Capture, capture de jeu OBS) et ne tente jamais de contourner un anti-triche. La présence d’une fenêtre ne garantit pas sa compatibilité.",
+    a: "Testé avec Valorant (Vanguard) et Fortnite (Easy Anti-Cheat). Les autres jeux ne sont pas tous vérifiés. ClipForge utilise des méthodes de capture standard (DXGI, Windows Graphics Capture, capture de jeu OBS) et ne tente jamais de contourner un anti-triche. La présence d’une fenêtre ne garantit pas sa compatibilité.",
   },
   {
     q: "Dans quel format sont sauvegardés mes clips ?",
