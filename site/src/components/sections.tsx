@@ -213,6 +213,7 @@ export function LimitsSection() {
               "Capture écran et replay avec AMF H.264 et x264",
               "Encodage NVENC sur NVIDIA et QSV sur Intel",
               "Valorant et Fortnite, avec leur anti-triche, en plein écran exclusif",
+              "Installation sur une machine vierge",
               "Cohérence audio/vidéo des fichiers exportés",
               "Bibliothèque, montage, export et sauvegarde atomique des réglages",
             ].map((t) => (
@@ -233,7 +234,7 @@ export function LimitsSection() {
               "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
               "Sous-titres automatiques : accélération vérifiée sur une carte AMD, pas encore sur NVIDIA ni Intel",
               "Replay uniquement en RAM, pas sur disque",
-              "Windows 10 et machine vierge : vérifications de publication à faire",
+              "Windows 10 : pas encore vérifié",
             ].map((t) => (
               <li
                 key={t}

@@ -94,7 +94,7 @@ Mesures faites le **24 novembre 2026** sur le build **1.0.1**, avec **Ryzen 7 87
 - Pas de vumètre en direct, pas de changement d'appareil à chaud.
 - L'export sans perte commence sur une image clé : il peut garder un peu plus d'images au début que la découpe demandée.
 - Les sous-titres automatiques demandent de télécharger une fois un modèle de 669 Mo, et se relisent : un mot crié ou couvert par le jeu peut être mal compris.
-- Non couvert par les tests documentés : Windows 10, une VM propre, et l'impact FPS instrumenté en jeu.
+- Non couvert par les tests documentés : Windows 10 et l'impact FPS instrumenté en jeu.
 
 ## 🛠️ Démarrage rapide
 
