@@ -92,11 +92,7 @@ export function JourneySection() {
 const ENCODERS = [
   { name: "AMD AMF", status: "ok", note: "H.264 testé sur la machine de développement." },
   { name: "x264", status: "ok", note: "Repli logiciel H.264, testé." },
-  {
-    name: "NVENC",
-    status: "todo",
-    note: "Détecté et sélectionnable, pas encore testé sur du matériel NVIDIA.",
-  },
+  { name: "NVENC", status: "ok", note: "Testé, fonctionne sur du matériel NVIDIA." },
   { name: "Intel QSV", status: "ok", note: "Testé, fonctionne sur du matériel Intel." },
   {
     name: "HEVC / AV1",
@@ -124,7 +120,7 @@ const SPECS = [
   ],
   [
     "Montage",
-    "Plusieurs passages d’une même source, vitesse, gain, annuler/rétablir, projets enregistrés. Export MP4 H.264 ou HEVC, toujours réencodé.",
+    "Plusieurs passages d’une même source, vitesse, gain, annuler/rétablir, projets enregistrés. Export MP4 H.264 ou HEVC, ou sans perte pour une simple coupe.",
   ],
   [
     "Jeux",
@@ -211,10 +207,12 @@ export function LimitsSection() {
       </p>
       <div className="mt-14 grid gap-12 lg:grid-cols-[5fr_7fr] lg:gap-20">
         <div>
-          <h3 className="mb-5 text-xl font-semibold">Vérifié sur la machine de test</h3>
+          <h3 className="mb-5 text-xl font-semibold">Vérifié</h3>
           <ul className="grid gap-3.5">
             {[
               "Capture écran et replay avec AMF H.264 et x264",
+              "Encodage NVENC sur NVIDIA et QSV sur Intel",
+              "Valorant et Fortnite, avec leur anti-triche, en plein écran exclusif",
               "Cohérence audio/vidéo des fichiers exportés",
               "Bibliothèque, montage, export et sauvegarde atomique des réglages",
             ].map((t) => (
@@ -231,10 +229,8 @@ export function LimitsSection() {
           <h3 className="mb-5 text-xl font-semibold">Pas encore testé, ou absent</h3>
           <ul className="grid gap-3.5">
             {[
-              "NVENC, HEVC et AV1 sur d’autres cartes graphiques",
-              "Comportement avec de vrais jeux et leurs anti-triche",
+              "HEVC et AV1 sur d’autres cartes graphiques",
               "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
-              "Overlay de notifications : plein écran exclusif non vérifié",
               "Sous-titres automatiques : accélération vérifiée sur une carte AMD, pas encore sur NVIDIA ni Intel",
               "Replay uniquement en RAM, pas sur disque",
               "Windows 10 et machine vierge : vérifications de publication à faire",

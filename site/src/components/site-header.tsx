@@ -19,7 +19,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-line/70 bg-canvas/85 sticky top-0 z-40 border-b backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-[min(72rem,100%-2rem)] items-center gap-4 sm:w-[min(72rem,100%-3rem)]">
+      <div className="mx-auto flex h-16 w-[min(84rem,100%-2rem)] items-center gap-2 sm:w-[min(84rem,100%-3rem)] sm:gap-4">
         <Link
           href="/"
           className="flex items-center gap-2.5 text-xl font-semibold tracking-tight"
@@ -29,7 +29,7 @@ export function SiteHeader() {
           ClipForge
         </Link>
 
-        <nav aria-label="Principal" className="ml-auto hidden items-center gap-1 xl:flex">
+        <nav aria-label="Principal" className="ml-auto hidden items-center gap-1 min-[90rem]:flex">
           {SECTIONS.filter((s) => s.id !== "telecharger").map((s) => {
             const active = pathname.startsWith(s.href.slice(0, -1));
             return (
@@ -66,7 +66,7 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 xl:ml-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 min-[90rem]:ml-2">
           <CommandMenu />
           <Button asChild variant="ghost" size="sm" className="size-9 px-0">
             <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="Discord ClipForge">
@@ -88,7 +88,7 @@ export function SiteHeader() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="size-9 px-0 xl:hidden"
+                className="size-9 px-0 min-[90rem]:hidden"
                 aria-label="Ouvrir le menu"
               >
                 <Menu />

@@ -58,7 +58,7 @@ export function CompareSection() {
           Tous ces outils savent garder les dernières secondes de jeu. Voici ce qui change.
         </p>
       </div>
-      <div className="border-line mt-12 overflow-x-auto rounded-xl border">
+      <div className="border-line relative mt-12 overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[40rem] border-collapse text-sm">
           <thead>
             <tr className="border-line bg-nav border-b">

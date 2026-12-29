@@ -10,7 +10,7 @@ export function Markdown({ children }: { children: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           table: ({ node: _node, ...props }) => (
-            <div className="border-line bg-surface/40 my-8 overflow-x-auto rounded-xl border">
+            <div className="border-line bg-surface/40 relative my-8 overflow-x-auto rounded-xl border">
               <table {...props} />
             </div>
           ),

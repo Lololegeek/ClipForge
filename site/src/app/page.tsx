@@ -3,6 +3,7 @@ import { CompareSection } from "@/components/compare-section";
 import { DownloadSection } from "@/components/download-panel";
 import { FaqSection } from "@/components/faq-section";
 import { Hero } from "@/components/hero";
+import { HighlightsSection } from "@/components/highlights-section";
 import { Reveal } from "@/components/reveal";
 import {
   JourneySection,
@@ -30,6 +31,7 @@ export default function Home() {
           <AppTour />
         </Reveal>
       </Section>
+      <HighlightsSection />
       <TechSection />
       <CompareSection />
       <LimitsSection />
