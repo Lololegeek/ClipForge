@@ -32,6 +32,8 @@ jobs:
         uses: ./.github/actions/ffmpeg-mini
       - name: Bootstrap
         run: ./scripts/bootstrap.ps1
+      - name: Vulkan module of the subtitles
+        uses: ./.github/actions/parakeet-vulkan
       - name: Build
         run: ./scripts/build.ps1
       - name: Package

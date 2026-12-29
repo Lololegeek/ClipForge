@@ -2,6 +2,8 @@ import QtQuick
 import QtMultimedia
 import ClipForge.Playback 1.0
 import "../../theme"
+import "../../shared"
+import "../../shared/zoom.js" as Zoom
 import "../controls"
 
 // The video, with the crop frame and the watermark where the export will put them.
@@ -68,6 +70,14 @@ Item {
             id: output
             anchors.fill: parent
             fillMode: VideoOutput.PreserveAspectFit
+            readonly property var piece: stage.view.pieces.find(p => p.keep && p.zoom > 1 && stage.view.now >= p.a && stage.view.now < p.b) || null
+            readonly property real punch: Zoom.scale(piece, stage.view.now)
+            transform: Scale {
+                origin.x: (output.piece ? output.piece.zoomX : 0.5) * output.width
+                origin.y: (output.piece ? output.piece.zoomY : 0.5) * output.height
+                xScale: output.punch
+                yScale: output.punch
+            }
         }
         MediaPlayer {
             id: player
@@ -96,6 +106,19 @@ Item {
             visible: stage.view.ratio !== "source" && !window.immersive
             ratio: stage.view.ratio
             shape: frame.shape
+        }
+        CaptionLayer { // inside the exported frame
+            x: crop.boxX
+            y: crop.boxY
+            width: crop.boxWidth
+            height: crop.boxHeight
+            at: stage.view.now
+            current: stage.view.caption
+            editable: !window.immersive
+            onPicked: index => {
+                stage.view.transport.pause();
+                stage.view.caption = index;
+            }
         }
         Image { // the export draws the same badge
             visible: stage.view.watermark

@@ -45,6 +45,7 @@ const SECTIONS = [
         { key: "killMinimum", label: "À partir de", type: "seg", when: c => c.killDetection && c.killAutoClip, options: [1, 2, 3, 4, 5].map(v => ({ value: v, name: v > 1 ? v + " kills" : "1 kill" })) },
         { key: "killBefore", label: "Garder avant le premier kill", type: "range", from: 3, to: 60, step: 1, format: seconds, when: c => c.killDetection && c.killAutoClip },
         { key: "killAfter", label: "Garder après le dernier kill", type: "range", from: 2, to: 30, step: 1, format: seconds, when: c => c.killDetection && c.killAutoClip },
+        { key: "bestOfAuto", label: "Préparer un best-of en quittant le jeu", type: "switch", when: c => c.killDetection, help: "Dès deux kills clippés. La vidéo arrive dans le dossier Exports." },
         { key: "killGames", label: "Jeux pris en charge", type: "info", when: c => c.killDetection, help: "killGames" }
     ] },
     { id: "video", name: "Vidéo", rows: [
@@ -68,7 +69,8 @@ const SECTIONS = [
         { key: "micVolume", label: "Volume du micro", type: "range", from: 0, to: 2, step: 0.05, format: v => Math.round(v * 100) + " %", when: c => c.microphone !== "disabled" },
         { key: "pushToTalk", label: "Appuyer pour parler", type: "switch", when: c => c.microphone !== "disabled",
           help: c => c.micKey ? "Le micro n'enregistre que tant que la touche est maintenue." : "Choisis d'abord une touche micro dans Raccourcis.", enabled: c => !!c.micKey },
-        { key: "separateTracks", label: "Séparer le jeu et le micro", type: "switch", help: "Les deux volumes restent réglables dans l'éditeur." }
+        { key: "separateTracks", label: "Séparer le jeu et le micro", type: "switch", help: "Les deux volumes restent réglables dans l'éditeur." },
+        { key: "voiceTrack", label: "Séparer aussi Discord du jeu", type: "switch", when: c => c.audio === "system" && c.separateTracks, help: "Les voix de Discord, TeamSpeak ou Mumble ont leur propre volume dans l'éditeur." }
     ] },
     { id: "keys", name: "Raccourcis", rows: [
         { key: "saveKey", label: "Garder le clip", type: "key", shift: false, help: "Avec Maj en plus, tout le replay est gardé." },

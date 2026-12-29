@@ -3,6 +3,7 @@
 #include "archive/Packing.h"
 #include "editor/EditProject.h"
 #include "export/ClipPacker.h"
+#include "export/ExportArguments.h"
 #include "export/MediaJobs.h"
 #include "library/ClipModel.h"
 #include "settings/Settings.h"
@@ -240,7 +241,7 @@ class ArchiveTests : public QObject {
         cf::ExportOptions eo;
         eo.fps = 30;
         const QString cut = dir_.filePath("cut.mp4");
-        QCOMPARE(QProcess::execute(ffmpeg, cf::MediaJobs::exportArguments(edit, cut, eo)), 0);
+        QCOMPARE(QProcess::execute(ffmpeg, cf::exportArguments(edit, cut, eo)), 0);
         probe.start(ffprobe, {"-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", cut});
         probe.waitForFinished(30000);
         QVERIFY(qAbs(probe.readAllStandardOutput().trimmed().toDouble() - 1.3) < 0.1);

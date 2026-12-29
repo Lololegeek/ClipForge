@@ -1,20 +1,11 @@
 #pragma once
+#include "ExportOptions.h"
 #include "editor/EditProject.h"
 #include <QObject>
 #include <QProcess>
 #include <QQueue>
 #include <QSet>
 namespace cf {
-struct ExportOptions {
-    int height = 0, fps = 60;
-    QString codec = "h264", format = "mp4"; // format: mp4, gif or webp
-    double maxMB = 0;                       // > 0: aim for a file under this size (Discord)
-    bool vertical = false;                  // centre-crop to 9:16 after the user crop
-    int crf = 20;
-    bool normalize = false; // EBU R128 loudness normalisation of the final audio
-    QString watermark;       // path of a transparent PNG badge (drawn for a 1080p frame); empty = none
-    int watermarkCorner = 3; // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
-};
 class MediaJobs : public QObject {
     Q_OBJECT
   public:
@@ -34,8 +25,6 @@ class MediaJobs : public QObject {
         return int(queue_.size());
     }
     void cancelExport();
-    static QStringList exportArguments(const EditProject &, QString destination, const ExportOptions &);
-    static double outputDuration(const EditProject &);
   signals:
     void imported(QVariantMap data);
     void thumbnail(QString path, QString image);
@@ -57,9 +46,10 @@ class MediaJobs : public QObject {
     static constexpr int kParallelJobs = 3;
     int active_ = 0;
     QProcess *exporter_ = nullptr;
-    QString exportTemp_;
+    QString exportTemp_, exportTexts_; // partial file, folder of the pictures of the texts
     bool exportCancelled_ = false;
     void next();
+    void endExport();
     void run(Import job);
     QString tool(QString name) const;
 };

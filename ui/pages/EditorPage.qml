@@ -5,6 +5,8 @@ import QtMultimedia
 import ClipForge.Playback 1.0
 import "../theme"
 import "../components"
+import "../shared"
+import "../shared/zoom.js" as Zoom
 
 Flickable {
     id: scroller
@@ -29,20 +31,35 @@ ColumnLayout {
     property bool previewing: false
     property real volumeBeforeMute: 1
     property bool cropping: false
+    // Texts: panel shown, and index of the selected one.
+    property bool writing: false
+    property int caption: -1
+    readonly property real now: player.position / 1000
+    // Slow motion goes on the kill next to the playhead, else where the playhead is.
+    readonly property real focusAt: {
+        const near = kills.filter(k => Math.abs(k - now) < 1.5).sort((a, b) => Math.abs(a - now) - Math.abs(b - now));
+        return near.length ? near[0] : now;
+    }
+    readonly property bool focused: {
+        appController.segments; // follows the montage
+        return appController.killFocused(focusAt);
+    }
     // Editing tools are shown only in "Modifier" mode and never in fullscreen.
     readonly property bool tools: window.editorEditing && !window.immersive
     onToolsChanged: if (!tools)
-        cropping = false
+        cropping = writing = false
     readonly property var markers: appController.selected.markers || []
     readonly property var kills: appController.selected.kills || []
     readonly property var moments: markers.concat(kills)
     readonly property bool separateAudio: (appController.edit.audioTracks || 1) >= 3
+    readonly property bool separateVoice: (appController.edit.audioTracks || 1) >= 4
     // Export presets: index 0 uses the manual resolution / FPS / codec choices.
     readonly property var presets: [
         { name: "Personnalisé" },
         { name: "Discord ≤ 10 Mo", format: "mp4", maxMB: 10, fps: 60 },
         { name: "YouTube 1080p60", format: "mp4", height: 1080, fps: 60, crf: 18 },
         { name: "Vertical 9:16", format: "mp4", vertical: true, height: 1920, fps: 60 },
+        { name: "Sans perte", format: "mp4", codec: "copy" },
         { name: "GIF animé", format: "gif", height: 360, fps: 15 },
         { name: "WebP animé", format: "webp", height: 480, fps: 20 }
     ]
@@ -50,7 +67,8 @@ ColumnLayout {
         var o = {
             volume: volumeControl.value,
             gameVolume: gameVolume.value,
-            micVolume: micVolume.value
+            micVolume: micVolume.value,
+            voiceVolume: voiceVolume.value
         };
         if (preset.currentIndex === 0) {
             o.format = "mp4";
@@ -70,6 +88,16 @@ ColumnLayout {
         o.watermarkCorner = watermarkCorner.currentIndex;
         o.normalize = normalizeBox.checked;
         return o;
+    }
+    readonly property bool lossless: presets[preset.currentIndex].codec === "copy"
+    // Why the montage cannot be copied without encoding; "" when it can.
+    readonly property string obstacle: {
+        if (appController.edit.lossless)
+            return appController.edit.lossless;
+        const levels = separateAudio ? [gameVolume.value, micVolume.value].concat(separateVoice ? [voiceVolume.value] : []) : [volumeControl.value];
+        if (levels.some(v => Math.abs(v - 1) > 0.001) || normalizeBox.checked)
+            return "Le réglage du son demande un export normal.";
+        return watermarkBox.checked ? "Le watermark demande un export normal." : "";
     }
     function nextMarker(forward) {
         var now = player.position / 1000, best = -1;
@@ -246,7 +274,7 @@ ColumnLayout {
         onActivated: appController.undo()
     }
     Shortcut {
-        sequences: [StandardKey.Redo, "Ctrl+Y"]
+        sequences: [StandardKey.Redo]
         enabled: appController.canRedo && editor.tools
         onActivated: appController.redo()
     }
@@ -351,6 +379,14 @@ ColumnLayout {
             id: output
             anchors.fill: parent
             fillMode: VideoOutput.PreserveAspectFit
+            readonly property var zoomed: editor.tools ? appController.segments.find(s => s.zoom > 1 && editor.now >= s.in && editor.now < s.out) || null : null
+            readonly property real punch: zoomed ? Zoom.scale({ a: zoomed.in, b: zoomed.out, speed: zoomed.speed, zoom: zoomed.zoom }, editor.now) : 1
+            transform: Scale {
+                origin.x: output.contentRect.x + (output.zoomed ? output.zoomed.zoomX : 0.5) * output.contentRect.width
+                origin.y: output.contentRect.y + (output.zoomed ? output.zoomed.zoomY : 0.5) * output.contentRect.height
+                xScale: output.punch
+                yScale: output.punch
+            }
         }
         MediaPlayer {
             id: player
@@ -527,6 +563,21 @@ ColumnLayout {
                 }
             }
         }
+        CaptionLayer { // inside the exported frame
+            visible: editor.tools
+            x: cropLayer.x + cropLayer.cx * cropLayer.width
+            y: cropLayer.y + cropLayer.cy * cropLayer.height
+            width: cropLayer.cw * cropLayer.width
+            height: cropLayer.ch * cropLayer.height
+            at: editor.now
+            current: editor.writing ? editor.caption : -1
+            editable: !editor.cropping
+            onPicked: index => {
+                player.pause();
+                editor.writing = true;
+                editor.caption = index;
+            }
+        }
         Text {
             visible: !editor.hasClip
             anchors.centerIn: parent
@@ -633,6 +684,23 @@ ColumnLayout {
             text: "Retirer le recadrage"
             onClicked: appController.setCrop(0, 0, 1, 1)
         }
+        ActionButton {
+            text: editor.focused ? "Enlever le ralenti" : editor.focusAt !== editor.now ? "Ralentir ce kill" : "Ralenti et zoom"
+            onClicked: {
+                const at = editor.focusAt, on = editor.focused;
+                if (appController.toggleKillFocus(at) && !on)
+                    editor.seekTo(at - 1.4);
+            }
+        }
+        ActionButton {
+            text: editor.writing ? "Terminer les textes" : appController.captions.length ? "Textes (" + appController.captions.length + ")" : "Textes et sous-titres"
+            primary: editor.writing
+            onClicked: {
+                editor.writing = !editor.writing;
+                if (editor.writing && !appController.captions.length)
+                    player.pause();
+            }
+        }
         Text {
             visible: editor.cropping
             text: "Glisse le cadre pour le déplacer, la poignée pour le redimensionner."
@@ -647,6 +715,34 @@ ColumnLayout {
             text: [editor.kills.length ? editor.kills.length + (editor.kills.length > 1 ? " kills" : " kill") : "", editor.markers.length ? editor.markers.length + (editor.markers.length > 1 ? " marqueurs" : " marqueur") : ""].filter(t => t).join(" · ") + " · N / Maj+N pour y aller"
             color: Theme.secondary
             font.pixelSize: 12
+        }
+    }
+    Rectangle {
+        id: captionPanel
+        function show() { // the page is taller than the window: bring the panel in, the video stays above it
+            if (visible)
+                scroller.contentY = Math.max(scroller.contentY, Math.min(scroller.contentHeight, y + height + 8) - scroller.height);
+        }
+        onVisibleChanged: Qt.callLater(show)
+        onHeightChanged: Qt.callLater(show)
+        visible: editor.writing && editor.tools && editor.hasClip
+        Layout.fillWidth: true
+        implicitHeight: captionEditor.implicitHeight + 24
+        radius: Theme.radiusSm
+        color: Theme.navigation
+        CaptionEditor {
+            id: captionEditor
+            x: 12
+            y: 12
+            width: parent.width - 24
+            at: editor.now
+            duration: editor.clipLength
+            current: editor.caption
+            onCurrentChanged: {
+                editor.caption = current;
+                current = Qt.binding(() => editor.caption);
+            }
+            onSeekRequested: s => editor.seekTo(s)
         }
     }
     RangeSlider {
@@ -839,7 +935,7 @@ ColumnLayout {
                 anchors.rightMargin: 6
                 Text {
                     Layout.fillWidth: true
-                    text: (index + 1) + "   " + Theme.duration(modelData.in, true) + " → " + Theme.duration(modelData.out, true) + "   ·   " + modelData.speed + "×"
+                    text: (index + 1) + "   " + Theme.duration(modelData.in, true) + " → " + Theme.duration(modelData.out, true) + "   ·   " + modelData.speed + "×" + (modelData.zoom > 1 ? "   ·   zoom " + modelData.zoom + "×" : "")
                     color: Theme.text
                     font.family: Theme.mono
                 }
@@ -886,6 +982,21 @@ ColumnLayout {
             stepSize: 0.05
             Layout.preferredWidth: 100
         }
+        Text {
+            visible: editor.separateVoice
+            text: "Discord " + Math.round(voiceVolume.value * 100) + " %"
+            color: Theme.secondary
+            Layout.preferredWidth: 96
+        }
+        CSlider {
+            id: voiceVolume
+            visible: editor.separateVoice
+            from: 0
+            to: 2
+            value: 1
+            stepSize: 0.05
+            Layout.preferredWidth: 100
+        }
         Item {
             Layout.fillWidth: true
         }
@@ -919,7 +1030,7 @@ ColumnLayout {
         }
         Text {
             visible: preset.currentIndex > 0
-            text: ["", "MP4 H.264, débit calculé pour rester sous 10 Mo", "MP4 1080p, 60 FPS, haute qualité", "Recadré au centre en 1080×1920", "15 FPS, 360p, sans son", "20 FPS, 480p, sans son"][preset.currentIndex]
+            text: ["", "MP4 H.264, débit calculé pour rester sous 10 Mo", "MP4 1080p, 60 FPS, haute qualité", "Recadré au centre en 1080×1920", editor.obstacle || "Copie instantanée, même qualité. Le début peut partir jusqu'à 2 s plus tôt.", "15 FPS, 360p, sans son", "20 FPS, 480p, sans son"][preset.currentIndex]
             color: Theme.secondary
             font.pixelSize: 12
         }
@@ -957,6 +1068,11 @@ ColumnLayout {
             onClicked: appController.reveal(appController.lastExport)
         }
         ActionButton {
+            visible: !appController.exportBusy && appController.lastExport.endsWith(".mp4")
+            text: "Vers mon téléphone"
+            onClicked: appController.sendToPhone(appController.lastExport)
+        }
+        ActionButton {
             visible: appController.exportBusy
             text: "Annuler l'export"
             onClicked: appController.cancelExport()
@@ -964,7 +1080,7 @@ ColumnLayout {
         ActionButton {
             text: appController.exportBusy ? "Export " + Math.round(appController.exportProgress * 100) + " %" : "Exporter en " + ({ gif: "GIF", webp: "WebP" }[editor.presets[preset.currentIndex].format] || "MP4")
             primary: true
-            enabled: !appController.exportBusy && appController.segments.length > 0
+            enabled: !appController.exportBusy && appController.segments.length > 0 && !(editor.lossless && editor.obstacle)
             onClicked: appController.exportClip(editor.withWatermark(editor.exportOptions()))
         }
     }

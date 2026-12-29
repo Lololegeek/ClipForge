@@ -28,6 +28,11 @@ void Controller::connectPacker() {
             emit changed();
             return;
         }
+        if (phoneWhenExported_.remove(clip)) {
+            offerToPhone(mp4, QFileInfo(mp4).completeBaseName());
+            emit changed();
+            return;
+        }
         jobs_.import(mp4, library_.gameOf(clip));
         notify("Export MP4 terminé : " + QFileInfo(mp4).fileName() + " (cliquez pour l'ouvrir)");
         notifyClip_ = mp4;
@@ -36,6 +41,7 @@ void Controller::connectPacker() {
     connect(&packer_, &ClipPacker::exportFailed, this,
             [this](QString clip, QString message) {
                 copyWhenExported_.remove(clip);
+                phoneWhenExported_.remove(clip);
                 notify(message, true);
             });
 }

@@ -10,6 +10,23 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.6.0",
+    date: "29 décembre 2026",
+    summary: "Des best-of tout prêts, un vrai ralenti sur tes kills, et tes clips sur ton téléphone.",
+    changes: [
+      "Nouveau : le best-of réunit les meilleurs kills d’une partie dans une vidéo. À lancer depuis tes clips, ou tout seul quand tu fermes le jeu.",
+      "Nouveau : ralenti et zoom sur un kill en un clic dans l’éditeur (touche Z). Tu choisis ensuite la zone agrandie.",
+      "Nouveau : des sous-titres automatiques. ClipForge écrit ce que tu dis, sur ton PC, avec ta carte graphique si elle le permet. Un modèle de 669 Mo est téléchargé la première fois.",
+      "Nouveau : des textes sur la vidéo, à placer, étirer et déplacer, avec trois styles.",
+      "Nouveau : envoie un clip sur ton téléphone en scannant un QR code. Il passe par ton Wi-Fi, sans cloud.",
+      "Nouveau : une page Stats avec tes kills par jour et par jeu, tes records et ton meilleur clip de la semaine.",
+      "Nouveau : l’export sans perte, presque instantané quand tu as seulement coupé le début et la fin.",
+      "Nouveau : la voix de Discord peut aller sur sa propre piste, pour la baisser ou la couper après coup. À activer dans Paramètres.",
+      "Correction : Ctrl+Y rétablit de nouveau la dernière modification dans l’éditeur.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.6.0",
+  },
+  {
     version: "1.5.0",
     date: "29 décembre 2026",
     summary: "Une barre de titre aux couleurs de ClipForge, et des réglages qui répondent à chaque clic.",

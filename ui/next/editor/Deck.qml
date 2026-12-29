@@ -85,6 +85,15 @@ Rectangle {
         }
         PushButton {
             quiet: true
+            iconName: "slow"
+            text: "Ralenti"
+            tone: deck.view.focused ? Theme.accent : Theme.text
+            tip: deck.view.focused ? "Enlever le ralenti et le zoom (Z)" : deck.view.focusAt !== deck.view.now ? "Ralentir et zoomer sur ce kill (Z)" : "Ralentir et zoomer ici (Z)"
+            enabled: !deck.view.foreign && (deck.view.focused || deck.view.piece.keep)
+            onClicked: deck.view.toggleFocus()
+        }
+        PushButton {
+            quiet: true
             iconName: "flag"
             text: "Repère"
             tip: "Poser ou enlever un repère (R)"

@@ -5,6 +5,7 @@ import "theme"
 import "components"
 import "next/intro"
 import "next/shell"
+import "shared"
 
 ApplicationWindow {
     id: window
@@ -40,7 +41,8 @@ ApplicationWindow {
         immersive = on;
         window.visibility = on ? Window.FullScreen : visibilityBeforeImmersive;
     }
-    property var pageNames: ["Accueil", "Mes clips", "Capture", "Éditeur", "Jeux", "Paramètres"]
+    property var pageNames: ["Accueil", "Mes clips", "Capture", "Éditeur", "Jeux", "Paramètres", "Stats"]
+    readonly property var pageOrder: [0, 1, 2, 3, 6, 4, 5] // order of the classic sidebar
     function fileUrl(p) {
         return p ? "file:///" + p.replace(/\\/g, "/") : "";
     }
@@ -152,6 +154,7 @@ ApplicationWindow {
             window.maybeShowUpdate();
         }
     }
+    PhonePanel {}
     UpdateDialog {
         id: updateDialog
     }

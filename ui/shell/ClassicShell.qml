@@ -39,16 +39,16 @@ RowLayout {
                 }
             }
             Repeater {
-                model: window.pageNames
+                model: window.pageOrder
                 delegate: ActionButton {
-                    required property string modelData
-                    required property int index
+                    required property int modelData // page number
+                    readonly property bool current: window.page === modelData
                     Layout.fillWidth: true
                     implicitHeight: 42
-                    text: modelData
+                    text: window.pageNames[modelData]
                     background: Rectangle {
                         radius: Theme.radiusSm
-                        color: window.page === index ? Theme.accentSurface : parent.hovered ? Theme.surface : "transparent"
+                        color: current ? Theme.accentSurface : parent.hovered ? Theme.surface : "transparent"
                         border.color: parent.activeFocus ? Theme.accent : "transparent"
                         Behavior on color {
                             ColorAnimation {
@@ -61,18 +61,18 @@ RowLayout {
                         Image {
                             Layout.preferredWidth: 18
                             Layout.preferredHeight: 18
-                            source: "qrc:/assets/icons/" + ["home", "clips", "record", "edit", "games", "settings"][index] + ".svg"
+                            source: "qrc:/assets/icons/" + ["home", "clips", "record", "edit", "games", "settings", "stats"][modelData] + ".svg"
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: modelData
-                            color: window.page === index ? Theme.text : Theme.secondary
+                            text: window.pageNames[modelData]
+                            color: current ? Theme.text : Theme.secondary
                             font.pixelSize: 14
-                            font.weight: window.page === index ? Font.DemiBold : Font.Normal
+                            font.weight: current ? Font.DemiBold : Font.Normal
                             verticalAlignment: Text.AlignVCenter
                         }
                     }
-                    onClicked: window.page = index
+                    onClicked: window.page = modelData
                 }
             }
             Item {
@@ -151,7 +151,7 @@ RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: window.immersive ? 0 : 30
-            source: "../pages/" + ["HomePage.qml", "ClipsPage.qml", "RecordPage.qml", "EditorPage.qml", "GamesPage.qml", "SettingsPage.qml"][window.page]
+            source: "../pages/" + ["HomePage.qml", "ClipsPage.qml", "RecordPage.qml", "EditorPage.qml", "GamesPage.qml", "SettingsPage.qml", "StatsPage.qml"][window.page]
         }
         Rectangle {
             visible: !window.immersive

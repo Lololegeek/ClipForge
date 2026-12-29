@@ -13,6 +13,8 @@ Popover {
     property string destination: "discord"
     property var custom: ({ height: 1080, fps: 60, codec: "h264" })
     readonly property var target: Sharing.target(destination)
+    readonly property string obstacle: Sharing.lossy(view, appController.edit)
+    readonly property bool blocked: destination === "lossless" && obstacle.length > 0
     width: 380
     function set(key, value) {
         const next = Object.assign({}, custom);
@@ -24,6 +26,7 @@ Popover {
         o.volume = view.volume;
         o.gameVolume = view.gameVolume;
         o.micVolume = view.micVolume;
+        o.voiceVolume = view.voiceVolume;
         o.normalize = view.normalize;
         o.watermark = view.watermark;
         o.watermarkCorner = view.corner;
@@ -54,8 +57,9 @@ Popover {
                     required property var modelData
                     readonly property bool current: panel.destination === modelData.id
                     Layout.fillWidth: true
-                    implicitHeight: 50
+                    implicitHeight: 46
                     hoverEnabled: true
+                    opacity: modelData.id === "lossless" && panel.obstacle ? 0.5 : 1
                     Accessible.name: modelData.name
                     Accessible.checked: current
                     onClicked: panel.destination = modelData.id
@@ -143,14 +147,14 @@ Popover {
                 visible: panel.destination !== "discord"
                 Layout.fillWidth: true
                 primary: true
-                text: "Exporter en " + panel.target.ext
-                enabled: !appController.exportBusy
-                onClicked: panel.send("")
+                text: panel.destination === "phone" ? "Préparer le QR code" : "Exporter en " + panel.target.ext
+                enabled: !appController.exportBusy && !panel.blocked
+                onClicked: panel.send(panel.destination === "phone" ? "phone" : "")
             }
         }
         Text {
             Layout.fillWidth: true
-            text: appController.exportBusy ? "Un export est en cours, attends qu'il se termine." : panel.destination === "discord" && !appController.config.discordWebhook ? "Pour envoyer directement, relie un salon dans Paramètres, Discord." : "L'original n'est jamais modifié."
+            text: appController.exportBusy ? "Un export est en cours, attends qu'il se termine." : panel.blocked ? panel.obstacle : panel.destination === "lossless" ? "Le début peut partir jusqu'à deux secondes plus tôt, sur une image complète." : panel.destination === "phone" ? "Ton téléphone doit être sur le même réseau que ce PC." : panel.destination === "discord" && !appController.config.discordWebhook ? "Pour envoyer directement, relie un salon dans Paramètres, Discord." : "L'original n'est jamais modifié."
             color: Theme.muted
             wrapMode: Text.Wrap
             font.family: Theme.font

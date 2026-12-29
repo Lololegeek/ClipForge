@@ -78,6 +78,11 @@ class ClipModel : public QAbstractListModel {
     Q_INVOKABLE bool setMarkers(int id, QVariantList seconds);
     // A sorted clip has been kept or opened: the quick sort does not propose it again.
     Q_INVOKABLE bool markSorted(QVariantList ids);
+    // ----- Kill history (KillStats.cpp) -----
+    // Keeps a kill for the statistics; false when it was already there.
+    bool logKill(qint64 at, const QString &game);
+    // See summarizeKills; also {clip}: the best clip of the last 7 days.
+    Q_INVOKABLE QVariantMap killStats() const;
   signals:
     void countChanged();
     void edited(); // any clip was added, changed or removed, whether or not the filtered list shows it
@@ -90,6 +95,7 @@ class ClipModel : public QAbstractListModel {
     bool favorites_ = false;
     int minKills_ = 0;
     int total_ = 0;
+    void createKillLog();
     QString where() const;
     QString pattern() const;
     static QString likePattern(QString search);

@@ -1,4 +1,5 @@
 #include "SdrPicture.h"
+#include "VoiceAudio.h"
 #include "capture/ObsEngine.h"
 #include "platform/ScreenLight.h"
 #include <QDateTime>
@@ -136,6 +137,11 @@ void ObsEngine::start(Settings s) {
         auto a = obs_data_create();
         obs_data_set_string(a, "device_id", "default");
         const char *audioType = "wasapi_output_capture";
+        const bool split = s.voiceTrack && s.separateTracks && s.audio == "system" && voiceAudioAvailable();
+        if (split)
+            audioType = kAllButVoice;
+        else if (s.voiceTrack && s.separateTracks && s.audio == "system")
+            emit notice("Cette version de Windows ne permet pas d'isoler Discord : il reste mélangé au jeu.");
         if (s.audio == "process") {
             // The app whose sound is kept can differ from the captured window (e.g. Discord while playing a game).
             const QString app = s.audioTarget.isEmpty() ? s.target : s.audioTarget;
@@ -158,6 +164,10 @@ void ObsEngine::start(Settings s) {
         }
         obs_source_set_volume(audio_, float(s.systemVolume));
         obs_set_output_source(1, audio_);
+        if (split && (voice_ = obs_source_create(kVoiceOnly, "ClipForge voice", nullptr, nullptr))) {
+            obs_source_set_volume(voice_, float(s.systemVolume));
+            obs_set_output_source(3, voice_);
+        }
     }
     if (s.microphone != "disabled") {
         auto a = obs_data_create();

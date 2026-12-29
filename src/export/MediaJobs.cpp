@@ -1,5 +1,7 @@
 #include "MediaJobs.h"
-#include "archive/ClipArchive.h"
+#include "CaptionTrack.h"
+#include "ClipInput.h"
+#include "ExportArguments.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -11,24 +13,6 @@
 #include <QTimer>
 #include <QUuid>
 namespace cf {
-namespace {
-// Replaces the "-i <path>" pair of an FFmpeg/FFprobe argument list by the input that fits the clip: a .cfclip
-// is read through its Matroska payload. A damaged archive keeps the plain "-i", and FFmpeg's own error is
-// then reported like for any unreadable video.
-QStringList withInput(QStringList args, const QString &path, bool probe = false) {
-    const qsizetype at = args.indexOf(path);
-    QStringList in = archive::inputArguments(path);
-    if (at < 0 || in.isEmpty())
-        return args;
-    if (probe)
-        in.removeAll("-i"); // ffprobe takes the file without -i
-    const qsizetype from = at > 0 && args[at - 1] == "-i" ? at - 1 : at;
-    args.remove(from, at - from + 1);
-    for (qsizetype i = 0; i < in.size(); ++i)
-        args.insert(from + i, in[i]);
-    return args;
-}
-} // namespace
 MediaJobs::MediaJobs(QString t, QString c, QObject *p)
     : QObject(p), tools_(std::move(t)), cache_(std::move(c)) {
     QDir().mkpath(cache_);
@@ -42,6 +26,8 @@ MediaJobs::~MediaJobs() {
     }
     if (!exportTemp_.isEmpty())
         QFile::remove(exportTemp_);
+    if (!exportTexts_.isEmpty())
+        QDir(exportTexts_).removeRecursively();
 }
 QString MediaJobs::tool(QString n) const {
     auto p = tools_ + "/" + n + ".exe";
@@ -159,125 +145,6 @@ void MediaJobs::run(Import job) {
             });
     p->start();
 }
-double MediaJobs::outputDuration(const EditProject &p) {
-    double total = 0;
-    for (auto s : p.segments)
-        total += (s.out - s.in) / s.speed;
-    return total;
-}
-QStringList MediaJobs::exportArguments(const EditProject &p, QString dest, const ExportOptions &o) {
-    QStringList a{"-v", "error", "-nostdin", "-y"};
-    a << withInput({"-i", p.source}, p.source);
-    const bool watermark = !o.watermark.isEmpty();
-    if (watermark)
-        a << "-i" << o.watermark;
-    const bool animated = o.format == "gif" || o.format == "webp";
-    const bool audio = p.hasAudio && !animated;
-    int height = o.height, kbps = 0;
-    if (o.maxMB > 0 && !animated) {
-        // Single pass under a size cap: 4 % container margin, 128 kbit/s for audio.
-        const double seconds = std::max(0.5, outputDuration(p));
-        kbps = std::max(150, int(o.maxMB * 8192 * 0.96 / seconds) - (audio ? 128 : 0));
-        if (kbps < 1500 && (height == 0 || height > 480))
-            height = 480;
-        else if (kbps < 3500 && (height == 0 || height > 720))
-            height = 720;
-    }
-    // Crop, then the optional 9:16 centre-crop, then scaling: applied once on the concatenated stream.
-    QStringList post;
-    if (p.cropped())
-        post << QString("crop=trunc(iw*%3/2)*2:trunc(ih*%4/2)*2:iw*%1:ih*%2")
-                    .arg(p.cropX, 0, 'f', 6)
-                    .arg(p.cropY, 0, 'f', 6)
-                    .arg(p.cropW, 0, 'f', 6)
-                    .arg(p.cropH, 0, 'f', 6);
-    if (o.vertical)
-        post << "crop=trunc(min(iw\\,ih*9/16)/2)*2:trunc(min(ih\\,iw*16/9)/2)*2";
-    if (height > 0)
-        post << QString("scale=-2:%1:flags=lanczos").arg(height);
-    QStringList filters;
-    QString joins;
-    for (qsizetype i = 0; i < p.segments.size(); ++i) {
-        auto s = p.segments[i];
-        QString idx = QString::number(i), speed = QString::number(s.speed, 'g', 8);
-        const QString range = QString("start=%1:end=%2").arg(s.in, 0, 'f', 6).arg(s.out, 0, 'f', 6);
-        filters << QString("[0:v]trim=%1,setpts=(PTS-STARTPTS)/%2,fps=%3,setsar=1[v%4]")
-                       .arg(range)
-                       .arg(speed)
-                       .arg(o.fps)
-                       .arg(idx);
-        joins += "[v" + idx + "]";
-        if (audio) {
-            QString tempo;
-            if (s.speed < 0.5)
-                tempo = "atempo=0.5,atempo=" + QString::number(s.speed / 0.5);
-            else if (s.speed > 2)
-                tempo = "atempo=2,atempo=" + QString::number(s.speed / 2);
-            else
-                tempo = "atempo=" + speed;
-            if (p.separateAudio()) {
-                // Rebuild the mix from the game and microphone tracks so each keeps its own level.
-                filters << QString("[0:a:1]atrim=%1,asetpts=PTS-STARTPTS,volume=%2[ag%3]")
-                               .arg(range)
-                               .arg(p.gameVolume)
-                               .arg(idx)
-                        << QString("[0:a:2]atrim=%1,asetpts=PTS-STARTPTS,volume=%2[am%3]")
-                               .arg(range)
-                               .arg(p.micVolume)
-                               .arg(idx)
-                        << QString("[ag%1][am%1]amix=inputs=2:duration=longest:normalize=0,%2,volume=%3[a%1]")
-                               .arg(idx)
-                               .arg(tempo)
-                               .arg(p.volume);
-            } else {
-                filters << QString("[0:a:0]atrim=%1,asetpts=PTS-STARTPTS,%2,volume=%3[a%4]")
-                               .arg(range)
-                               .arg(tempo)
-                               .arg(p.volume)
-                               .arg(idx);
-            }
-            joins += "[a" + idx + "]";
-        }
-    }
-    const QString tail = post.isEmpty() ? QString() : "," + post.join(',');
-    filters << joins + QString("concat=n=%1:v=1:a=%2[c]").arg(p.segments.size()).arg(audio ? 1 : 0) +
-                   (audio ? (o.normalize ? "[an];[an]loudnorm=I=-16:TP=-1.5:LRA=11[a]" : "[a]") : "");
-    if (watermark) {
-        // The badge is drawn for a 1080p frame (1920 for 9:16); scale it with the output height.
-        const double factor = height > 0 ? std::clamp(height / (o.vertical ? 1920.0 : 1080.0), 0.25, 3.0) : 1.0;
-        filters << QString("[1:v]format=rgba,scale=trunc(iw*%1/2)*2:-2[wm]").arg(factor, 0, 'f', 4);
-        const QString x = (o.watermarkCorner % 2 == 0) ? "W*0.02" : "W-w-W*0.02";
-        const QString y = (o.watermarkCorner < 2) ? "H*0.03" : "H-h-H*0.03";
-        filters << "[c]null" + tail + "[b]";
-        filters << QString("[b][wm]overlay=%1:%2:format=auto%3").arg(x, y, o.format == "gif" ? "[o]" : "[v]");
-        if (o.format == "gif")
-            filters << "[o]split[g1][g2];[g1]palettegen=stats_mode=diff[pal];[g2][pal]paletteuse=dither=bayer:bayer_scale=4[v]";
-    } else if (o.format == "gif")
-        filters << "[c]null" + tail +
-                       ",split[g1][g2];[g1]palettegen=stats_mode=diff[pal];[g2][pal]paletteuse=dither=bayer:bayer_scale=4[v]";
-    else
-        filters << "[c]null" + tail + "[v]";
-    a << "-filter_complex" << filters.join(';') << "-map" << "[v]";
-    if (o.format == "gif") {
-        a << "-loop" << "0";
-    } else if (o.format == "webp") {
-        a << "-c:v" << "libwebp_anim" << "-quality" << "70" << "-compression_level" << "4" << "-loop" << "0";
-    } else {
-        if (audio)
-            a << "-map" << "[a]" << "-c:a" << "aac" << "-b:a" << (kbps ? "128k" : "192k");
-        a << "-c:v" << (o.codec == "hevc" ? "libx265" : "libx264") << "-preset" << "fast";
-        if (kbps)
-            a << "-b:v" << QString("%1k").arg(kbps) << "-maxrate" << QString("%1k").arg(kbps * 3 / 2) << "-bufsize"
-              << QString("%1k").arg(kbps * 2);
-        else
-            a << "-crf" << QString::number(o.crf);
-        a << "-pix_fmt" << "yuv420p" << "-threads" << "4" << "-movflags" << "+faststart";
-        if (o.codec == "hevc")
-            a << "-x265-params" << "pools=4:frame-threads=2";
-    }
-    a << "-progress" << "pipe:1" << dest;
-    return a;
-}
 bool MediaJobs::exportVideo(EditProject project, QString dest, ExportOptions o) {
     auto e = project.validate();
     if (!e.isEmpty()) {
@@ -293,17 +160,36 @@ bool MediaJobs::exportVideo(EditProject project, QString dest, ExportOptions o) 
         emit failure("Choisissez un nouveau fichier de sortie pour préserver les vidéos existantes.");
         return false;
     }
-    if (!QStringList{"h264", "hevc"}.contains(o.codec) || !QStringList{"mp4", "gif", "webp"}.contains(o.format) ||
+    if (!QStringList{"h264", "hevc", "copy"}.contains(o.codec) || !QStringList{"mp4", "gif", "webp"}.contains(o.format) ||
         o.fps < 1 || o.fps > 144 || o.height < 0 || o.height > 4320 || o.maxMB < 0 || o.crf < 0 || o.crf > 51) {
         emit failure("Paramètres d'export invalides.");
         return false;
+    }
+    if (o.codec == "copy") {
+        const auto why = o.format != "mp4" || o.normalize || !o.watermark.isEmpty()
+                             ? QString("L'export sans perte garde la vidéo telle quelle : retire les effets.")
+                             : project.losslessObstacle();
+        if (!why.isEmpty()) {
+            emit failure(why);
+            return false;
+        }
+    }
+    if (!project.captions.isEmpty() && o.codec != "copy") {
+        exportTexts_ = QDir::tempPath() + "/clipforge-texts-" + QUuid::createUuid().toString(QUuid::Id128);
+        o.captions = writeCaptionTrack(project, exportSize(project, o), exportTexts_);
+        if (o.captions.isEmpty() && !captionSpans(project).isEmpty()) {
+            QDir(exportTexts_).removeRecursively();
+            exportTexts_.clear();
+            emit failure("Impossible de préparer les textes dans le dossier temporaire.");
+            return false;
+        }
     }
     exportTemp_ = QFileInfo(dest).absolutePath() + "/.clipforge-" + QUuid::createUuid().toString(QUuid::Id128) +
                   "." + o.format;
     auto p = new QProcess(this);
     exporter_ = p;
     emit exportBusy(true);
-    const double total = outputDuration(project);
+    const double total = project.length();
     connect(p, &QProcess::readyReadStandardOutput, this, [this, p, total] {
         for (auto line : p->readAllStandardOutput().split('\n'))
             if (line.startsWith("out_time_us="))
@@ -313,9 +199,7 @@ bool MediaJobs::exportVideo(EditProject project, QString dest, ExportOptions o) 
         if (e == QProcess::FailedToStart) {
             emit failure("FFmpeg introuvable.");
             QFile::remove(exportTemp_);
-            exportTemp_.clear();
-            exporter_ = nullptr;
-            emit exportBusy(false);
+            endExport();
             p->deleteLater();
         }
     });
@@ -333,15 +217,21 @@ bool MediaJobs::exportVideo(EditProject project, QString dest, ExportOptions o) 
                                  QString::fromUtf8(p->readAllStandardError()).right(1600));
                     QFile::remove(exportTemp_);
                 }
-                exportTemp_.clear();
-                exportCancelled_ = false;
-                exporter_ = nullptr;
-                emit exportBusy(false);
+                endExport();
                 p->deleteLater();
             });
     exportCancelled_ = false;
     p->start(tool("ffmpeg"), exportArguments(project, exportTemp_, o));
     return true;
+}
+void MediaJobs::endExport() {
+    if (!exportTexts_.isEmpty())
+        QDir(exportTexts_).removeRecursively();
+    exportTexts_.clear();
+    exportTemp_.clear();
+    exportCancelled_ = false;
+    exporter_ = nullptr;
+    emit exportBusy(false);
 }
 void MediaJobs::cancelExport() {
     if (!exporter_)

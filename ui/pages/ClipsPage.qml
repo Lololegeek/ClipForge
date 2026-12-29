@@ -104,6 +104,11 @@ ColumnLayout {
             enabled: clipLibrary.count > 0
             onClicked: window.startSlideshow()
         }
+        BestOfButton { // kills of the last play session, or of the selection
+            readonly property var last: clipLibrary.count >= 0 ? clipLibrary.sessions("", "*", false, 1)[0] : null // with a kill
+            clips: page.selecting ? page.pickedIds.map(id => clipLibrary.byId(id)) : last ? last.clips : []
+            text: working ? "Annuler le best-of · " + Math.round(appController.bestOfProgress * 100) + " %" : page.selecting ? "Best-of de la sélection" : "Best-of de la dernière partie"
+        }
         ActionButton {
             text: "Importer"
             onClicked: appController.importVideos()
@@ -478,6 +483,10 @@ ColumnLayout {
         CMenuItem {
             text: "Copier le fichier (coller dans Discord)"
             onTriggered: appController.copyFile(page.contextClip.path)
+        }
+        CMenuItem {
+            text: "Envoyer sur mon téléphone"
+            onTriggered: appController.sendToPhone(page.contextClip.path)
         }
         CMenuItem {
             text: "Envoyer sur Discord (webhook)"

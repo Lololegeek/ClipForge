@@ -4,12 +4,13 @@ import "../theme"
 import "clips"
 import "controls"
 import "shell"
+import "../shared"
 
 // The new interface: a top bar and one page at a time. `window.page` stays the single source of navigation,
 // so opening a clip from Windows or the tray works the same in both interfaces.
 FocusScope {
     id: shell
-    readonly property string view: window.page <= 2 ? "clips" : ["editor", "games", "settings"][window.page - 3]
+    readonly property string view: window.page <= 2 ? "clips" : ["editor", "games", "settings", "stats"][window.page - 3]
     property string setting: "" // setting to point at when Paramètres opens
     focus: true
     function openClip(id) {
@@ -21,7 +22,7 @@ FocusScope {
     function go(target) {
         if (target === "home")
             clipState.clearFilters();
-        window.page = target === "games" ? 4 : target === "settings" ? 5 : target === "editor" ? 3 : 1;
+        window.page = target === "games" ? 4 : target === "settings" ? 5 : target === "editor" ? 3 : target === "stats" ? 6 : 1;
     }
     LibraryState {
         id: clipState
@@ -83,6 +84,8 @@ FocusScope {
                     setSource("editor/EditorView.qml", { library: clipState, actions: clipActions, feed: feed });
                 else if (at === "games")
                     setSource("games/GamesView.qml", { library: clipState });
+                else if (at === "stats")
+                    setSource("../shared/StatsView.qml");
                 else
                     setSource("settings/SettingsView.qml", { wanted: shell.setting });
                 shell.setting = "";
@@ -90,6 +93,13 @@ FocusScope {
         }
     }
     onViewChanged: page.load()
+    Connections {
+        target: shell.view === "stats" ? page.item : null
+        ignoreUnknownSignals: true
+        function onOpened(id) {
+            shell.openClip(id);
+        }
+    }
     ClipActions {
         id: clipActions
         library: clipState

@@ -35,7 +35,7 @@ ULONG CALLBACK powerCallback(PVOID context, ULONG type, PVOID) {
 Controller::Controller(QString runtime, QString data, QString tools, bool test)
     : data_(data), settings_(Settings::load(data + "/settings.json")), library_(data + "/library.sqlite"),
       previews_(tools, data + "/previews"),
-      jobs_(tools, data + "/thumbnails"), slideshow_(tools), packer_(tools, data + "/packing"),
+      jobs_(tools, data + "/thumbnails"), slideshow_(tools), bestOf_(tools), subtitles_(tools, data + "/speech"), packer_(tools, data + "/packing"),
       updater_(data), engine_(new ObsEngine(runtime, data + "/obs")), test_(test) {
     qRegisterMetaType<Settings>();
     qRegisterMetaType<QList<QImage>>();
@@ -63,6 +63,8 @@ Controller::Controller(QString runtime, QString data, QString tools, bool test)
         }
         emit changed();
     });
+    connectBestOf();
+    connectSubtitles();
     engine_->moveToThread(&worker_);
     connect(&worker_, &QThread::started, engine_, &ObsEngine::initialize);
     connect(&worker_, &QThread::finished, engine_, &QObject::deleteLater);
