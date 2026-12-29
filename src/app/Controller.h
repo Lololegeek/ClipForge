@@ -10,6 +10,9 @@
 #include "library/ClipModel.h"
 #include "library/ClipPreviews.h"
 #include "platform/LaunchRequest.h"
+#include "share/PhoneShare.h"
+#include "speech/SubtitleMaker.h"
+#include <QDir>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QCoreApplication>
@@ -61,6 +64,11 @@ class Controller : public QObject {
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY editChanged)
     Q_PROPERTY(bool micMuted READ micMuted NOTIFY changed)
     Q_PROPERTY(QVariantMap edit READ edit NOTIFY editChanged)
+    Q_PROPERTY(QVariantList captions READ captions NOTIFY editChanged)
+    Q_PROPERTY(bool bestOfBusy READ bestOfBusy NOTIFY bestOfChanged)
+    Q_PROPERTY(double bestOfProgress READ bestOfProgress NOTIFY bestOfChanged)
+    Q_PROPERTY(QObject *phone READ phone CONSTANT)
+    Q_PROPERTY(QObject *subtitles READ subtitles CONSTANT)
     Q_PROPERTY(QObject *previews READ previews CONSTANT)
     Q_PROPERTY(QString killStatus READ killStatus NOTIFY killsChanged)
     Q_PROPERTY(QVariantList killGames READ killGames CONSTANT)
@@ -175,7 +183,22 @@ class Controller : public QObject {
     bool micMuted() const {
         return micMuted_;
     }
-    // Editor state that is not a segment: audio track count and the crop rectangle (0..1).
+    bool bestOfBusy() const {
+        return bestOf_.busy();
+    }
+    double bestOfProgress() const {
+        return bestOfProgress_;
+    }
+    QObject *phone() {
+        return &phone_;
+    }
+    QObject *subtitles() {
+        return &subtitles_;
+    }
+    // Texts of the montage: {text, from, to, y, size, style, spoken}, see Caption.
+    QVariantList captions() const;
+    // Editor state that is not a segment: audio track count, the crop rectangle (0..1), and why the montage
+    // cannot be exported without loss ("" = it can).
     QVariantMap edit() const;
     ClipModel *library() {
         return &library_;
@@ -262,14 +285,30 @@ class Controller : public QObject {
     Q_INVOKABLE void openClipId(int id);
     // Renames the open clip and its file; the players must have released the file.
     Q_INVOKABLE bool renameSelected(QString name);
-    // Replaces every passage in one undo step: list of {in, out, speed} in export order.
+    // Replaces every passage in one undo step: list of {in, out, speed, zoom, zoomX, zoomY} in export order.
     Q_INVOKABLE bool setSegments(QVariantList segments);
-    // Exports the montage to <clips>/Exports without asking for a name. then: "" (file), "copy" or "discord".
+    // Exports the montage to <clips>/Exports without asking for a name. then: "" (file), "copy", "discord" or "phone".
     // Ends with shareFinished().
     Q_INVOKABLE void shareClip(QVariantMap options, QString then);
     // Puts a file any app can read on the clipboard: a .cfclip is converted to MP4 in <clips>/Exports first.
     Q_INVOKABLE void copyShareable(QString path);
     Q_INVOKABLE void captureFrame(double seconds);
+    // ----- Montage effects (MontageActions.cpp) -----
+    // Slow motion and zoom around a moment of the source; called again, takes them away.
+    Q_INVOKABLE bool toggleKillFocus(double at);
+    Q_INVOKABLE bool killFocused(double at) const;
+    // undoable: false while a slider moves, after a first undoable change.
+    Q_INVOKABLE bool setCaptions(QVariantList captions, bool undoable = true);
+    // Writes what is said in the clip (SpeechActions.cpp); `subtitles` tells the progress.
+    Q_INVOKABLE void makeSubtitles();
+    // ----- Sharing (BestOfActions.cpp, PhoneActions.cpp) -----
+    // Puts the best kills of these clips in one video of <clips>/Exports. Ends with bestOfFinished().
+    Q_INVOKABLE bool makeBestOf(QVariantList clipIds);
+    Q_INVOKABLE void cancelBestOf() {
+        bestOf_.cancel();
+    }
+    // Offers a video on the local network; phoneReady() says when the QR code can be shown.
+    Q_INVOKABLE void sendToPhone(QString path);
     Q_INVOKABLE void cleanupNow();
     Q_INVOKABLE void saveProject();
     Q_INVOKABLE void loadProject();
@@ -302,6 +341,9 @@ class Controller : public QObject {
     void showWindow();
     void openEditor();
     void killsChanged();
+    void bestOfChanged();
+    void bestOfFinished(QString path, QString error); // both empty: cancelled
+    void phoneReady();
 
   private:
     QString data_, state_ = "Initializing", message_, method_ = "—", encoder_ = "—", game_, lastClip_, lastExport_, exportGame_;
@@ -319,7 +361,23 @@ class Controller : public QObject {
     ClipModel library_;
     ClipPreviews previews_;
     MediaJobs jobs_;
-    SlideshowExport slideshow_;
+    SlideshowExport slideshow_, bestOf_;
+    PhoneShare phone_;
+    SubtitleMaker subtitles_;
+    QString subtitlesClip_; // the clip being listened to
+    QString clipKey() const;
+    void connectSubtitles();
+    void addSubtitles(const QVector<SpokenWord> &words);
+    double bestOfProgress_ = 0;
+    QString bestOfGame_;
+    // Play session being followed, for its automatic best-of: starts with the first kill.
+    QString sessionProgram_, sessionGame_;
+    qint64 sessionStart_ = 0;
+    int closedChecks_ = 0;
+    void connectBestOf();
+    void watchSessionEnd();
+    void finishSession(qint64 since, const QString &game);
+    void offerToPhone(const QString &file, const QString &name);
     ClipPacker packer_;            // new replays -> .cfclip (ClipArchiveActions.cpp)
     QSet<QString> packQueue_;      // saved replays to turn into .cfclip once imported
     QSet<QString> pendingRemoval_; // packed originals that Windows did not let us delete yet
@@ -332,10 +390,11 @@ class Controller : public QObject {
     // One export at a time: a share ends with shareFinished(), a normal export joins the library.
     bool sharing_ = false;
     QString shareThen_;
-    QSet<QString> copyWhenExported_; // .cfclip clips whose MP4 copy goes on the clipboard
+    QSet<QString> copyWhenExported_, phoneWhenExported_; // .cfclip clips whose MP4 copy goes on the clipboard, to the phone
     void startExport(const QVariantMap &options, const QString &destination);
     void finishShare(const QString &path);
     QString exportsFolder() const;
+    static QString freeName(const QDir &dir, const QString &base, const QString &ext);
     bool save(const Settings &next, bool quiet);
     QString recapFolder();
     GlobalHotkeys hotkeys_;

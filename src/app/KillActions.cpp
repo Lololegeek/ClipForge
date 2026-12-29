@@ -38,12 +38,19 @@ void Controller::configureKills() {
         burst_.clear();
 }
 void Controller::killSeen(qint64 at) {
+    library_.logKill(at, killClipGame()); // even without the replay, for the statistics
     if (state_ != "Buffering" && state_ != "Recording" && state_ != "Saving")
         return;
     const auto now = QDateTime::currentMSecsSinceEpoch();
     killTimes_.removeIf([&](qint64 t) { return now - t > (settings_.bufferSeconds() + 10) * 1000LL; });
     killTimes_ << at;
     qInfo().noquote() << "Kill:" << kills_->game();
+    if (sessionProgram_.isEmpty() && !killProgram_.isEmpty()) {
+        sessionProgram_ = killProgram_;
+        sessionGame_ = killClipGame();
+        sessionStart_ = at;
+        closedChecks_ = 0;
+    }
     if (!stored().killAutoClip || at <= lastClipAt_ - 1000) // this kill is already in the last clip
         return;
     configureKills(); // a game profile may have changed the length of the replay

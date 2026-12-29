@@ -80,6 +80,11 @@ Item {
             onTriggered: actions.sendToDiscord(actions.clip.path)
         }
         CMenuItem {
+            text: "Envoyer sur mon téléphone"
+            enabled: !actions.clip.missing
+            onTriggered: appController.sendToPhone(actions.clip.path)
+        }
+        CMenuItem {
             text: "Exporter en MP4"
             enabled: actions.archive && !actions.clip.missing
             height: actions.archive ? implicitHeight : 0

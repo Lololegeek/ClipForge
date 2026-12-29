@@ -48,6 +48,12 @@ ClipModel::ClipModel(QString path, QObject *p) : QAbstractListModel(p) {
         q.exec("ALTER TABLE clips ADD COLUMN kills TEXT DEFAULT ''");
         q.exec("PRAGMA user_version=4");
     }
+    if (version < 5) { // 5 = every kill seen, for the statistics (1.6)
+        db_.transaction();
+        createKillLog();
+        q.exec("PRAGMA user_version=5");
+        db_.commit();
+    }
     reload();
 }
 ClipModel::~ClipModel() {

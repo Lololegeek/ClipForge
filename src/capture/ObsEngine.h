@@ -47,11 +47,12 @@ class ObsEngine : public QObject {
     QTimer *timer_ = nullptr;
     QTimer *watchdog_ = nullptr;
     FrameGrabber grabber_{[this](QList<QImage> images, qint64 at) { emit frames(images, at); }};
-    obs_source_t *source_ = nullptr, *audio_ = nullptr, *mic_ = nullptr;
+    obs_source_t *source_ = nullptr, *audio_ = nullptr, *mic_ = nullptr, *voice_ = nullptr;
     obs_scene_t *scene_ = nullptr;
     obs_encoder_t *video_ = nullptr, *aac_ = nullptr;
-    // Optional extra MP4 tracks: 1 = game/system only, 2 = microphone only. Track 0 stays the full mix.
-    obs_encoder_t *tracks_[2]{};
+    // Optional extra MP4 tracks: game/system only, microphone only, voice chat only. Track 0 stays the full mix.
+    obs_encoder_t *tracks_[3]{};
+    bool createTracks();
     void releaseTracks();
     obs_output_t *replay_ = nullptr, *record_ = nullptr;
     bool createOutputs(const QString &);

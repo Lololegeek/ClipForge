@@ -2,13 +2,13 @@
  #define SourceDir "..\dist\ClipForge"
 #endif
 #ifndef AppVersion
- #define AppVersion "1.5.0"
+ #define AppVersion "1.6.0"
 #endif
 [Setup]
 AppId={{C38E01B3-9388-4B47-ACE2-04EB912F4160}
 AppName=ClipForge
 AppVersion={#AppVersion}
-AppVerName=ClipForge 1.5.0
+AppVerName=ClipForge 1.6.0
 AppPublisher=ClipForge contributors
 AppPublisherURL=https://github.com/Lololegeek/ClipForge
 AppSupportURL=https://github.com/Lololegeek/ClipForge/issues
@@ -38,7 +38,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktopicon"; Description: "Créer un raccourci sur le bureau"; Flags: unchecked
 Name: "startup"; Description: "Démarrer ClipForge dans la zone de notification à l'ouverture de session"; Flags: unchecked
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "core_tests.exe,media_tests.exe,archive_tests.exe,kill_tests.exe,cfclip.exe,ClipForgeFixture.exe,ClipForge-Fixed.exe,Qt6Test.dll,qoffscreen.dll,*.pdb"
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "core_tests.exe,media_tests.exe,archive_tests.exe,kill_tests.exe,share_tests.exe,speech_tests.exe,cfclip.exe,ClipForgeFixture.exe,ClipForge-Fixed.exe,Qt6Test.dll,qoffscreen.dll,*.pdb"
 [Icons]
 Name: "{group}\ClipForge"; Filename: "{app}\ClipForge.exe"; IconFilename: "{app}\ClipForge.ico"; AppUserModelID: "ClipForge.Desktop"
 Name: "{autodesktop}\ClipForge"; Filename: "{app}\ClipForge.exe"; IconFilename: "{app}\ClipForge.ico"; AppUserModelID: "ClipForge.Desktop"; Tasks: desktopicon

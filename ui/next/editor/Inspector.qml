@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../theme"
 import "../controls"
+import "../../shared"
 import "../controls/format.js" as Format
 import "cuts.js" as Cuts
 import "sharing.js" as Sharing
@@ -68,6 +69,34 @@ Rectangle {
                     onPicked: v => side.view.commit(Cuts.setSpeed(side.view.pieces, side.view.current, v), side.view.current)
                 }
                 RowLayout {
+                    Layout.fillWidth: true
+                    visible: side.piece.keep
+                    Text {
+                        Layout.preferredWidth: 46
+                        text: "Zoom"
+                        color: Theme.secondary
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                    }
+                    Segmented {
+                        Layout.fillWidth: true
+                        fill: true
+                        color: Theme.canvas
+                        rows: [1, 1.25, 1.5, 2, 3].map(z => ({ value: z, name: z === 1 ? "Non" : Format.speed(z).replace("×", "") }))
+                        value: side.piece.zoom
+                        onPicked: v => side.view.commit(Cuts.setZoom(side.view.pieces, side.view.current, v, side.piece.zoomX, side.piece.zoomY), side.view.current)
+                    }
+                }
+                ZoomPad {
+                    visible: side.piece.keep && side.piece.zoom > 1
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: width / shape
+                    source: side.view.clip.thumbnail || ""
+                    video: side.view.player.videoOutput
+                    piece: side.piece
+                    onAimed: (x, y) => side.view.commit(Cuts.setZoom(side.view.pieces, side.view.current, side.piece.zoom, x, y), side.view.current)
+                }
+                RowLayout {
                     visible: side.view.kept.length > 1 && side.piece.keep
                     Layout.fillWidth: true
                     spacing: 4
@@ -93,6 +122,23 @@ Rectangle {
                         tip: "Jouer ce passage plus tard"
                         enabled: side.piece.rank < side.view.kept.length - 1
                         onClicked: side.view.commit(Cuts.shift(side.view.pieces, side.view.current, 1), side.view.current)
+                    }
+                }
+            }
+            Section {
+                title: "Textes"
+                CaptionEditor {
+                    Layout.fillWidth: true
+                    at: side.view.now
+                    duration: side.view.duration
+                    current: side.view.caption
+                    onCurrentChanged: {
+                        side.view.caption = current;
+                        current = Qt.binding(() => side.view.caption);
+                    }
+                    onSeekRequested: s => {
+                        side.view.transport.pause();
+                        side.view.transport.seek(s);
                     }
                 }
             }
@@ -131,8 +177,14 @@ Rectangle {
                     value: side.view.micVolume
                     onMoved: v => side.view.micVolume = v
                 }
+                LabeledSlider {
+                    visible: side.view.separateVoice
+                    label: "Discord"
+                    value: side.view.voiceVolume
+                    onMoved: v => side.view.voiceVolume = v
+                }
                 Text {
-                    visible: side.view.separateAudio && (side.view.gameVolume !== 1 || side.view.micVolume !== 1)
+                    visible: side.view.separateAudio && (side.view.gameVolume !== 1 || side.view.micVolume !== 1 || side.view.voiceVolume !== 1)
                     Layout.fillWidth: true
                     text: "Ce mélange s'entend dans la vidéo exportée."
                     color: Theme.muted

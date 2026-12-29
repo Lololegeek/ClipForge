@@ -15,8 +15,9 @@ class SlideshowExport : public QObject {
     bool busy() const {
         return running_;
     }
-    // clips: maps with path, game, created (ISO) and duration, in play order.
-    bool start(const QVariantList &clips, const QImage &recap, const QString &destination);
+    // clips: maps with path, game, created (ISO) and duration, in play order. Optional: from (seconds, start of the
+    // extract), title and subtitle (shown instead of the game and the date).
+    bool start(const QVariantList &clips, const QImage &recap, const QString &destination, int fps = 30);
     void cancel();
     static constexpr double kRecapSeconds = 8;
   signals:
@@ -26,13 +27,13 @@ class SlideshowExport : public QObject {
   private:
     struct Part {
         QString path, title, subtitle;
-        double seconds = 0;
+        double from = 0, seconds = 0;
         bool still = false;
     };
     QString tools_, dir_, dest_;
     QList<Part> parts_;
     QStringList done_;
-    int current_ = -1;
+    int current_ = -1, fps_ = 30;
     double total_ = 0, elapsed_ = 0;
     bool running_ = false, cancelled_ = false, titles_ = false;
     QPointer<QProcess> process_;

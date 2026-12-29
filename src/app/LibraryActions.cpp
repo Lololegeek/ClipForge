@@ -144,11 +144,15 @@ void Controller::openClip(const QVariantMap &clip) {
     connect(probe, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
             [this, probe, path = project_.source](int, QProcess::ExitStatus) {
                 if (project_.source == path) {
-                    // One line per audio stream: 3 means mix + game + microphone, editable separately.
-                    const auto lines = QString::fromUtf8(probe->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
+                    // "audio" per audio stream: 3 means mix + game + microphone, editable separately; 4, the voice
+                    // chat too. "video,<width>,<height>" for the picture.
                     int tracks = 0;
-                    for (const auto &l : lines)
-                        tracks += !l.trimmed().isEmpty();
+                    for (const auto &line : QString::fromUtf8(probe->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts)) {
+                        const auto fields = line.trimmed().split(',');
+                        tracks += fields.first() == "audio";
+                        if (fields.first() == "video" && fields.size() >= 3 && project_.frame.isEmpty())
+                            project_.frame = {fields[1].toInt(), fields[2].toInt()};
+                    }
                     project_.hasAudio = tracks > 0;
                     project_.audioTracks = std::max(1, tracks);
                     emit editChanged();
@@ -159,7 +163,7 @@ void Controller::openClip(const QVariantMap &clip) {
         QFileInfo(QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe").exists()
             ? QCoreApplication::applicationDirPath() + "/tools/ffprobe.exe"
             : "ffprobe",
-        QStringList{"-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of",
+        QStringList{"-v", "error", "-show_entries", "stream=codec_type,width,height", "-of",
                     "csv=p=0"} +
             [&] {
                 auto in = archive::inputArguments(project_.source); // .cfclip: read its video

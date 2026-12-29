@@ -6,7 +6,7 @@ namespace cf {
 QVariantList Controller::segments() const {
     QVariantList l;
     for (auto s : project_.segments)
-        l << QVariantMap{{"in", s.in}, {"out", s.out}, {"speed", s.speed}};
+        l << QVariantMap{{"in", s.in}, {"out", s.out}, {"speed", s.speed}, {"zoom", s.zoom}, {"zoomX", s.zoomX}, {"zoomY", s.zoomY}};
     return l;
 }
 void Controller::checkpoint() {
@@ -58,7 +58,8 @@ void Controller::redo() {
 QVariantMap Controller::edit() const {
     return {{"audioTracks", project_.audioTracks},
             {"crop", QVariantList{project_.cropX, project_.cropY, project_.cropW, project_.cropH}},
-            {"cropped", project_.cropped()}};
+            {"cropped", project_.cropped()},
+            {"lossless", project_.losslessObstacle()}};
 }
 void Controller::setCrop(double x, double y, double w, double h) {
     w = std::clamp(w, 0.05, 1.0);

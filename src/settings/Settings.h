@@ -16,6 +16,7 @@ struct Settings {
     int cleanupGB = 0, cleanupDays = 0;
     double systemVolume = 1.0, micVolume = 1.0;
     bool closeToTray = true, autoCapture = false, startMinimized = false, gameOverlay = true, captureCursor = true, autoUpdate = true, alwaysReplay = true, onboarded = false;
+    bool voiceTrack = false; // the voice chat (Discord…) on a track of its own, apart from the game
     bool separateTracks = true, pushToTalk = false, saveSound = true;
     QString fileTemplate; // empty = keep OBS's own name; placeholders {jeu} {date} {heure}
     QString discordWebhook;
@@ -27,6 +28,7 @@ struct Settings {
     bool highCompression = false;
     // Kill detection: moments shown on the clips, and clips taken by themselves.
     bool killDetection = true, killAutoClip = false;
+    bool bestOfAuto = false; // prepare the best-of of a session when its game is closed
     QString playerNames; // names of the user in their games, separated by commas
     int killMinimum = 1, killBefore = 10, killAfter = 6; // kills for a clip, seconds kept around them
     bool newUi = false;      // optional new interface; the classic one stays the default

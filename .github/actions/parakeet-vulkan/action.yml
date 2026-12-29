@@ -1,0 +1,27 @@
+name: ClipForge Parakeet Vulkan
+description: Builds (or restores) ggml-vulkan.dll, the graphics card module of the automatic subtitles. Run it after bootstrap.ps1.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the Vulkan module
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: .deps/parakeet/ggml-vulkan.dll
+        key: parakeet-vulkan-${{ hashFiles('packaging/parakeet/build-vulkan.ps1', '.github/actions/parakeet-vulkan/action.yml') }}
+    - name: Install the Vulkan SDK
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $installer = Join-Path $env:RUNNER_TEMP 'vulkansdk.exe'
+        curl.exe -L --fail --retry 3 https://sdk.lunarg.com/sdk/download/1.4.341.1/windows/vulkansdk-windows-X64-1.4.341.1.exe -o $installer
+        if ($LASTEXITCODE) { throw 'Vulkan SDK download failed.' }
+        if ((Get-FileHash $installer).Hash.ToLower() -ne 'bcf2d75aa9556889ab974858666e20b3655b6055a0db704ccb47279ff33b5bfe') { throw 'Vulkan SDK SHA256 mismatch.' }
+        $p = Start-Process $installer -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install' -Wait -PassThru
+        if ($p.ExitCode) { throw "Vulkan SDK installation failed: $($p.ExitCode)" }
+        "VULKAN_SDK=C:\VulkanSDK\1.4.341.1" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+    - name: Build
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: ./packaging/parakeet/build-vulkan.ps1

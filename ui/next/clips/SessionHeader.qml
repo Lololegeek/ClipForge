@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../controls"
 import "../controls/format.js" as Format
+import "../controls/bestof.js" as BestOf
 
 // Title of a play session, its actions, and the ruler that places each clip in the time played.
 Item {
@@ -66,6 +67,15 @@ Item {
                 iconName: "list"
                 text: "Lire à la suite"
                 onClicked: head.playAll(head.session.clips.slice().reverse())
+            }
+            PushButton {
+                visible: !!head.session && BestOf.kills(head.session.clips) > 1
+                quiet: true
+                iconName: "film"
+                text: "Best-of"
+                tip: "Réunir les meilleurs kills de cette partie dans une vidéo"
+                enabled: !appController.bestOfBusy
+                onClicked: appController.makeBestOf(BestOf.ids(head.session.clips))
             }
             PushButton {
                 readonly property int waiting: head.session ? head.session.unsorted : 0

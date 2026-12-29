@@ -40,8 +40,10 @@ bool drawTitle(const QString &path, const QString &title, const QString &subtitl
     p.end();
     return img.save(path);
 }
-const QString kFrame = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,"
-                       "setsar=1,fps=30,format=yuv420p";
+QString frameFilter(int fps) {
+    return QString("scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,"
+                   "setsar=1,fps=%1,format=yuv420p").arg(fps);
+}
 QStringList encoderArgs() {
     return {"-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-video_track_timescale", "15360",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2"};
@@ -61,13 +63,14 @@ QString SlideshowExport::tool(const QString &name) const {
     const QString p = tools_ + "/" + name + ".exe";
     return QFileInfo::exists(p) ? p : QStandardPaths::findExecutable(name);
 }
-bool SlideshowExport::start(const QVariantList &clips, const QImage &recap, const QString &destination) {
+bool SlideshowExport::start(const QVariantList &clips, const QImage &recap, const QString &destination, int fps) {
     if (running_ || clips.isEmpty())
         return false;
     dir_ = QDir::tempPath() + "/clipforge-slideshow-" + QUuid::createUuid().toString(QUuid::Id128);
     if (!QDir().mkpath(dir_))
         return false;
     dest_ = destination;
+    fps_ = fps;
     parts_.clear();
     done_.clear();
     current_ = -1;
@@ -85,11 +88,16 @@ bool SlideshowExport::start(const QVariantList &clips, const QImage &recap, cons
         const auto m = clips[i].toMap();
         Part part;
         part.path = m["path"].toString();
+        part.from = std::max(0.0, m["from"].toDouble());
         part.seconds = std::max(0.5, m["duration"].toDouble());
         part.title = m["game"].toString().isEmpty() ? QStringLiteral("Vidéo locale") : m["game"].toString();
         const auto when = QDateTime::fromString(m["created"].toString(), Qt::ISODateWithMs);
         part.subtitle = (when.isValid() ? fr.toString(when.date(), "dddd d MMMM yyyy") + " · " : QString()) +
                         QString("clip %1 sur %2").arg(i + 1).arg(count);
+        if (m.contains("title")) {
+            part.title = m["title"].toString();
+            part.subtitle = m["subtitle"].toString();
+        }
         parts_ << part;
         total_ += part.seconds;
     }
@@ -177,19 +185,22 @@ void SlideshowExport::encode(bool audio) {
     if (cancelled_)
         return finish(false, "Export annulé.");
     const Part &part = parts_[current_];
+    const QString kFrame = frameFilter(fps_), rate = QString::number(fps_);
     const QString out = QString("part-%1.mp4").arg(current_, 4, 10, QChar('0'));
     QStringList a{"-v", "error", "-nostdin", "-y"};
     const QStringList silence{"-f", "s16le", "-ar", "48000", "-ac", "2", "-stream_loop", "-1", "-i", "silence.raw"};
     const QString seconds = QString::number(part.still ? kRecapSeconds : part.seconds, 'f', 3);
     if (part.still) {
-        a << "-loop" << "1" << "-framerate" << "30" << "-t" << seconds << "-i" << part.path << silence;
+        a << "-loop" << "1" << "-framerate" << rate << "-t" << seconds << "-i" << part.path << silence;
         a << "-filter_complex" << "[0:v]" + kFrame + ",fade=t=in:st=0:d=0.6[v]" << "-map" << "[v]" << "-map" << "1:a";
     } else {
+        if (part.from > 0)
+            a << "-ss" << QString::number(part.from, 'f', 3);
         a << "-i" << part.path;
         const QString n = QString::number(current_);
         const bool title = drawTitle(dir_ + "/title-" + n + ".png", part.title, part.subtitle);
         if (title)
-            a << "-loop" << "1" << "-framerate" << "30" << "-t" << QString::number(kTitleSeconds) << "-i" << "title-" + n + ".png";
+            a << "-loop" << "1" << "-framerate" << rate << "-t" << QString::number(kTitleSeconds) << "-i" << "title-" + n + ".png";
         if (!audio)
             a << silence;
         QString video = "[0:v:0]" + kFrame + ",fade=t=in:st=0:d=0.25";
@@ -213,7 +224,7 @@ void SlideshowExport::encode(bool audio) {
                 if (ok)
                     done_ << out;
                 else if (still) // a broken clip is skipped, but the recap must work
-                    return finish(false, "Export du diaporama impossible : " + error);
+                    return finish(false, "Export impossible : " + error);
                 step();
             });
 }
@@ -235,7 +246,7 @@ void SlideshowExport::join() {
             return finish(false, "Export annulé.");
         const QString built = dir_ + "/slideshow.mp4";
         if (code != 0 || status != QProcess::NormalExit || QFileInfo(built).size() == 0)
-            return finish(false, "Assemblage du diaporama impossible : " + error);
+            return finish(false, "Assemblage de la vidéo impossible : " + error);
         QFile::remove(dest_);
         // rename fails across drives (temp on C:, clips elsewhere), copy does not.
         if (!QFile::rename(built, dest_) && !QFile::copy(built, dest_))

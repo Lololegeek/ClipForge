@@ -112,7 +112,7 @@ const SPECS = [
   ],
   [
     "Audio",
-    "Son du système ou d’un processus (WASAPI), micro au choix (désactivé par défaut), gain et sourdine par source. Une piste AAC mixée.",
+    "Son du système ou d’un processus (WASAPI), micro au choix (désactivé par défaut), gain et sourdine par source. Pistes séparées en option : jeu, micro, voix Discord.",
   ],
   [
     "Kills",
@@ -206,7 +206,7 @@ export function LimitsSection() {
         encore là.
       </SectionTitle>
       <p className="text-muted mt-6 max-w-xl text-lg">
-        ClipForge en est à la version 1.5. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
+        ClipForge en est à la version 1.6. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
         l’est pas.
       </p>
       <div className="mt-14 grid gap-12 lg:grid-cols-[5fr_7fr] lg:gap-20">
@@ -235,7 +235,7 @@ export function LimitsSection() {
               "Comportement avec de vrais jeux et leurs anti-triche",
               "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
               "Overlay de notifications : plein écran exclusif non vérifié",
-              "Exports toujours réencodés, sans texte, sous-titres ni transitions",
+              "Sous-titres automatiques : accélération vérifiée sur une carte AMD, pas encore sur NVIDIA ni Intel",
               "Replay uniquement en RAM, pas sur disque",
               "Windows 10 et machine vierge : vérifications de publication à faire",
             ].map((t) => (

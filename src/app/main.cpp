@@ -1,3 +1,4 @@
+#include "CaptionItem.h"
 #include "Controller.h"
 #include "UiScript.h"
 #include "WindowFrame.h"
@@ -65,6 +66,7 @@ int main(int argc, char **argv) {
     app.setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<cf::PlaybackAudio>("ClipForge.Playback", 1, 0, "PlaybackAudio");
+    qmlRegisterType<cf::CaptionItem>("ClipForge.Playback", 1, 0, "CaptionItem");
     const auto args = app.arguments();
     bool test = args.contains("--self-test");
     // Explorer: "ClipForge.exe <clip>" (double-click) or "ClipForge.exe --export-mp4 <clip>" (right-click).

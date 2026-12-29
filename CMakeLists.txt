@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.5.0 LANGUAGES CXX)
+project(ClipForge VERSION 1.6.0 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -28,12 +28,17 @@ add_library(clipforge_core STATIC
  src/settings/Settings.cpp src/settings/Settings.h src/settings/Recommendation.cpp src/settings/Recommendation.h
  src/capture/ObsEngine.cpp src/capture/ObsEngine.h
  src/capture/sources/ObsSources.cpp src/capture/replay/ObsReplay.cpp src/capture/obs/ObsLifecycle.cpp
+ src/capture/sources/VoiceApps.cpp src/capture/sources/VoiceApps.h src/capture/sources/VoiceAudio.cpp src/capture/sources/VoiceAudio.h
  src/capture/sources/SdrPicture.cpp src/capture/sources/SdrPicture.h
  src/platform/WindowCatalog.cpp src/platform/WindowCatalog.h src/platform/ScreenLight.cpp src/platform/ScreenLight.h
  src/platform/LaunchRequest.cpp src/platform/LaunchRequest.h src/platform/FileAssociation.cpp src/platform/FileAssociation.h
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
+ src/library/BestOf.cpp src/library/BestOf.h src/library/KillStats.cpp src/library/KillStats.h
+ src/share/QrCode.cpp src/share/QrCode.h src/share/LanAddress.cpp src/share/LanAddress.h src/share/PhonePage.cpp src/share/PhonePage.h src/share/PhoneShare.cpp src/share/PhoneShare.h
  src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
+ src/export/ExportOptions.h src/export/ExportArguments.cpp src/export/ExportArguments.h src/export/ClipInput.cpp src/export/ClipInput.h
+ src/export/CaptionTrack.cpp src/export/CaptionTrack.h
  src/export/ClipPacker.cpp src/export/ClipPacker.h
  src/capture/FrameGrabber.cpp src/capture/FrameGrabber.h
  src/kills/KillGames.cpp src/kills/KillGames.h src/kills/PlayerName.cpp src/kills/PlayerName.h
@@ -50,20 +55,24 @@ add_library(clipforge_core STATIC
  src/kills/sources/TextReader.cpp src/kills/sources/TextReader.h
  src/kills/sources/ScreenReader.cpp src/kills/sources/ScreenReader.h
  src/kills/sources/ScreenSource.cpp src/kills/sources/ScreenSource.h
- src/editor/EditProject.cpp src/editor/EditProject.h
+ src/editor/KillFocus.cpp src/editor/KillFocus.h src/editor/CaptionPainter.cpp src/editor/CaptionPainter.h src/editor/EditProject.cpp src/editor/EditProject.h
+ src/speech/SpeechModel.cpp src/speech/SpeechModel.h src/speech/SpeechAudio.cpp src/speech/SpeechAudio.h
+ src/speech/SpeechWords.cpp src/speech/SpeechWords.h src/speech/Transcriber.cpp src/speech/Transcriber.h
+ src/speech/SubtitleMaker.cpp src/speech/SubtitleMaker.h
  src/playback/PlaybackAudio.cpp src/playback/PlaybackAudio.h
  src/integrations/DiscordIpc.cpp src/integrations/DiscordIpc.h src/integrations/DiscordPresence.cpp src/integrations/DiscordPresence.h)
 target_include_directories(clipforge_core PUBLIC src)
-target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia Qt6::Network obs user32 shell32 advapi32 psapi ole32 oleaut32 runtimeobject version)
+target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia Qt6::Network obs user32 shell32 advapi32 psapi ole32 oleaut32 runtimeobject version iphlpapi ws2_32)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
  src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/KillActions.cpp src/app/ClipArchiveActions.cpp
+ src/app/MontageActions.cpp src/app/BestOfActions.cpp src/app/PhoneActions.cpp src/app/SpeechActions.cpp src/app/CaptionItem.cpp src/app/CaptionItem.h
  src/app/UiScript.cpp src/app/UiScript.h src/app/WindowFrame.cpp src/app/WindowFrame.h)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.5.0"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.6.0"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
@@ -71,15 +80,15 @@ set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
 target_sources(ClipForge PRIVATE "${CMAKE_BINARY_DIR}/windows.rc")
 target_link_libraries(ClipForge PRIVATE clipforge_core Qt6::GuiPrivate Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Network dbghelp)
 # The new interface (Paramètres > Nouvelle interface) is made of many small files: every one of them is shipped.
-file(GLOB_RECURSE CLIPFORGE_NEXT_UI RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ui/next/*.qml ui/next/*.js ui/next/*.svg)
+file(GLOB_RECURSE CLIPFORGE_NEXT_UI RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ui/next/*.qml ui/next/*.js ui/next/*.svg ui/shared/*.qml ui/shared/*.js)
 qt_add_resources(ClipForge ui PREFIX "/" FILES
  ${CLIPFORGE_NEXT_UI} ui/shell/ClassicShell.qml
  ui/App.qml ui/theme/Theme.qml ui/theme/qmldir
- ui/components/WindowControls.qml ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml ui/components/KillTicks.qml ui/components/KillBadge.qml
+ ui/components/WindowControls.qml ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml ui/components/KillTicks.qml ui/components/KillBadge.qml ui/components/BestOfButton.qml
  ui/pages/HomePage.qml ui/pages/ClipsPage.qml ui/pages/RecordPage.qml
- ui/pages/EditorPage.qml ui/pages/GamesPage.qml ui/pages/SettingsPage.qml
+ ui/pages/EditorPage.qml ui/pages/GamesPage.qml ui/pages/SettingsPage.qml ui/pages/StatsPage.qml
  assets/icons/home.svg assets/icons/clips.svg assets/icons/record.svg
- assets/icons/edit.svg assets/icons/games.svg assets/icons/settings.svg assets/icons/clipforge-mark.svg
+ assets/icons/edit.svg assets/icons/games.svg assets/icons/settings.svg assets/icons/stats.svg assets/icons/clipforge-mark.svg
  assets/ClipForge.ico assets/branding/clipforge-logo-rond.png)
 enable_testing()
 qt_add_executable(core_tests tests/CoreTests.cpp)
@@ -95,6 +104,12 @@ add_test(NAME archive_tests COMMAND archive_tests)
 qt_add_executable(kill_tests tests/KillTests.cpp)
 target_link_libraries(kill_tests PRIVATE clipforge_core Qt6::Test)
 add_test(NAME kill_tests COMMAND kill_tests)
+qt_add_executable(share_tests tests/ShareTests.cpp tests/SyntheticMedia.h)
+target_link_libraries(share_tests PRIVATE clipforge_core Qt6::Test)
+add_test(NAME share_tests COMMAND share_tests)
+qt_add_executable(speech_tests tests/SpeechTests.cpp)
+target_link_libraries(speech_tests PRIVATE clipforge_core Qt6::Test)
+add_test(NAME speech_tests COMMAND speech_tests)
 # Command-line prototype: pack an MP4 replay into .cfclip, export it back to MP4 (docs/research/CFCLIP.md).
 qt_add_executable(cfclip tools/cfclip/main.cpp)
 target_link_libraries(cfclip PRIVATE clipforge_archive)

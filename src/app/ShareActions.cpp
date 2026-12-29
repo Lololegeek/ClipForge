@@ -43,13 +43,13 @@ QString watermarkFile() {
     const QString path = QDir::tempPath() + "/clipforge-watermark.png";
     return badge.save(path, "PNG") ? path : QString();
 }
-QString freeName(const QDir &dir, const QString &base, const QString &ext) {
+} // namespace
+QString Controller::freeName(const QDir &dir, const QString &base, const QString &ext) {
     QString path = dir.filePath(base + "." + ext);
     for (int i = 2; QFileInfo::exists(path); ++i)
         path = dir.filePath(QString("%1 (%2).%3").arg(base).arg(i).arg(ext));
     return path;
 }
-} // namespace
 
 void Controller::exportClip(QVariantMap o) {
     if (jobs_.busy()) {
@@ -87,6 +87,7 @@ void Controller::startExport(const QVariantMap &o, const QString &dest) {
     project.volume = o.value("volume", 1.0).toDouble();
     project.gameVolume = o.value("gameVolume", 1.0).toDouble();
     project.micVolume = o.value("micVolume", 1.0).toDouble();
+    project.voiceVolume = o.value("voiceVolume", 1.0).toDouble();
     progress_ = 0;
     lastExport_.clear();
     if (!jobs_.exportVideo(project, dest, options) && sharing_)
@@ -119,6 +120,8 @@ void Controller::finishShare(const QString &path) {
         copyFile(path);
     else if (!path.isEmpty() && then == "discord")
         uploadToDiscord(path, path, false, false);
+    else if (!path.isEmpty() && then == "phone")
+        offerToPhone(path, QFileInfo(path).completeBaseName());
     emit shareFinished(path, then);
 }
 void Controller::copyShareable(QString path) {

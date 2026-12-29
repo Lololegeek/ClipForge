@@ -18,7 +18,9 @@ Item {
     readonly property real waveHeight: window.height < 800 ? 36 : 46
     readonly property real grip: 12
     property var peaks: []
-    implicitHeight: filmTop + filmHeight + waveHeight
+    readonly property real body: filmHeight + waveHeight // pictures and sound
+    readonly property bool texts: appController.captions.length > 0
+    implicitHeight: filmTop + body + (texts ? 30 : 0)
     function at(seconds) {
         return seconds / duration * track;
     }
@@ -137,7 +139,7 @@ Item {
                     x: line.at(piece.a)
                     y: line.filmTop
                     width: line.at(piece.b) - x
-                    height: line.height - line.filmTop
+                    height: line.body
                     Image {
                         visible: !box.piece.keep
                         anchors.fill: parent
@@ -184,7 +186,7 @@ Item {
                         Text {
                             id: label
                             anchors.centerIn: parent
-                            text: [line.view.kept.some((p, i) => i && p.a < line.view.kept[i - 1].a) ? String(box.piece.rank + 1) : "", box.piece.speed !== 1 ? Format.speed(box.piece.speed) : ""].filter(t => t).join("   ")
+                            text: [line.view.kept.some((p, i) => i && p.a < line.view.kept[i - 1].a) ? String(box.piece.rank + 1) : "", box.piece.speed !== 1 ? Format.speed(box.piece.speed) : "", box.piece.zoom > 1 ? "zoom " + Format.speed(box.piece.zoom) : ""].filter(t => t).join("   ")
                             color: Theme.text
                             font.family: Theme.font
                             font.pixelSize: 13
@@ -213,7 +215,7 @@ Item {
                 Item {
                     required property real modelData
                     x: line.at(modelData)
-                    height: parent.height
+                    height: line.filmTop + line.body
                     Rectangle {
                         x: -1
                         y: 22
@@ -315,7 +317,7 @@ Item {
                 }
                 onPressed: mouse => {
                     const x = mouse.x - 16, t = x / line.track * line.duration, target = hit(x, mouse.y), v = line.view;
-                    v.forceActiveFocus();
+                    v.takeKeys();
                     v.transport.pause();
                     if (target.marker !== undefined)
                         return v.transport.seek(target.marker);
@@ -359,6 +361,14 @@ Item {
                     else
                         flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, flick.contentX - (wheel.angleDelta.x || wheel.angleDelta.y)));
                 }
+            }
+            CaptionLane {
+                visible: line.texts
+                y: line.filmTop + line.body + 6
+                width: parent.width
+                height: 24
+                view: line.view
+                track: line.track
             }
         }
     }

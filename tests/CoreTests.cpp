@@ -1,6 +1,7 @@
 #include "editor/EditProject.h"
 #include "archive/Packer.h"
 #include "archive/Packing.h"
+#include "export/ExportArguments.h"
 #include "export/MediaJobs.h"
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
@@ -325,7 +326,7 @@ class CoreTests : public QObject {
         p.segments = {{1, 4, 0.25}, {5, 8, 4}};
         cf::ExportOptions o;
         o.height = 720;
-        auto a = cf::MediaJobs::exportArguments(p, "out.mp4", o);
+        auto a = cf::exportArguments(p, "out.mp4", o);
         auto graph = a[a.indexOf("-filter_complex") + 1];
         QVERIFY(graph.contains("atempo=0.5,atempo=0.5"));
         QVERIFY(graph.contains("atempo=2,atempo=2"));
@@ -335,30 +336,30 @@ class CoreTests : public QObject {
         // Separate game/microphone tracks are remixed with their own levels.
         p.audioTracks = 3;
         p.micVolume = 0.5;
-        graph = cf::MediaJobs::exportArguments(p, "out.mp4", o)[a.indexOf("-filter_complex") + 1];
+        graph = cf::exportArguments(p, "out.mp4", o)[a.indexOf("-filter_complex") + 1];
         QVERIFY(graph.contains("[0:a:1]") && graph.contains("[0:a:2]") && graph.contains("volume=0.5"));
         // Crop and 9:16 are applied once, after the concatenation.
         p.cropX = 0.25;
         p.cropW = 0.5;
         o.vertical = true;
-        graph = cf::MediaJobs::exportArguments(p, "out.mp4", o)[a.indexOf("-filter_complex") + 1];
+        graph = cf::exportArguments(p, "out.mp4", o)[a.indexOf("-filter_complex") + 1];
         QVERIFY(graph.contains("[c]null,crop=") && graph.contains("ih*9/16"));
         // A size cap switches to a computed bitrate.
         o = {};
         o.maxMB = 10;
-        a = cf::MediaJobs::exportArguments(p, "out.mp4", o);
+        a = cf::exportArguments(p, "out.mp4", o);
         QVERIFY(a.contains("-b:v") && !a.contains("-crf"));
         // Animated formats drop the audio.
         o = {};
         o.format = "gif";
-        a = cf::MediaJobs::exportArguments(p, "out.gif", o);
+        a = cf::exportArguments(p, "out.gif", o);
         QVERIFY(a[a.indexOf("-filter_complex") + 1].contains("paletteuse") && !a.contains("[a]"));
         o.format = "webp";
-        QVERIFY(cf::MediaJobs::exportArguments(p, "out.webp", o).contains("libwebp_anim"));
+        QVERIFY(cf::exportArguments(p, "out.webp", o).contains("libwebp_anim"));
         p.hasAudio = false;
         o = {};
         o.fps = 30;
-        a = cf::MediaJobs::exportArguments(p, "out.mp4", o);
+        a = cf::exportArguments(p, "out.mp4", o);
         QVERIFY(!a[a.indexOf("-filter_complex") + 1].contains("[0:a"));
     }
     void trimKeepsOnlyTheTail() {

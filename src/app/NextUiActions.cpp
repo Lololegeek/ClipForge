@@ -53,8 +53,9 @@ bool Controller::setSegments(QVariantList list) {
     const double end = selected_["duration"].toDouble();
     for (const auto &entry : list) {
         const auto m = entry.toMap();
-        const Segment s{m["in"].toDouble(), m["out"].toDouble(), m.value("speed", 1.0).toDouble()};
-        if (s.in < 0 || s.out <= s.in || (end > 0 && s.out > end + 0.1) || s.speed < 0.25 || s.speed > 4)
+        const Segment s{m["in"].toDouble(), m["out"].toDouble(), m.value("speed", 1.0).toDouble(),
+                        m.value("zoom", 1.0).toDouble(), m.value("zoomX", 0.5).toDouble(), m.value("zoomY", 0.5).toDouble()};
+        if (s.in < 0 || s.out <= s.in || (end > 0 && s.out > end + 0.1) || s.speed < 0.25 || s.speed > 4 || !(s.zoom >= 1 && s.zoom <= 4))
             return false;
         next << s;
     }

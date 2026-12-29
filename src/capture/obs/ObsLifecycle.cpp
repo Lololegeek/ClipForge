@@ -7,6 +7,7 @@
 #include <QThread>
 #include <QUuid>
 #include <algorithm>
+#include <iterator>
 #include <objbase.h>
 #include <psapi.h>
 #include <windows.h>
@@ -66,7 +67,7 @@ void ObsEngine::releasePipeline() {
         aac_ = nullptr;
     }
     releaseTracks();
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
         obs_set_output_source(i, nullptr);
     if (scene_) {
         obs_scene_release(scene_);
@@ -83,6 +84,10 @@ void ObsEngine::releasePipeline() {
     if (mic_) {
         obs_source_release(mic_);
         mic_ = nullptr;
+    }
+    if (voice_) {
+        obs_source_release(voice_);
+        voice_ = nullptr;
     }
     recording_ = false;
     emit recording(false);
@@ -115,7 +120,7 @@ void ObsEngine::stats() {
             audioKbps += t ? 160 : 0;
         const double seconds = m["bufferSeconds"].toDouble();
         m["bufferMB"] = std::min(double(settings_.memoryMB), (settings_.bitrate + audioKbps) * seconds / 8.0 / 1024.0);
-        m["audioTracks"] = 1 + (tracks_[0] ? 1 : 0) + (tracks_[1] ? 1 : 0);
+        m["audioTracks"] = 1 + int(std::count_if(std::begin(tracks_), std::end(tracks_), [](auto *t) { return t != nullptr; }));
     }
     FILETIME creation, exit, kernel, user;
     if (GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel, &user)) {

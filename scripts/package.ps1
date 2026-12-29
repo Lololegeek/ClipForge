@@ -32,10 +32,20 @@ $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -
 $crt=Get-ChildItem "$vs/VC/Redist/MSVC" -Filter msvcp140.dll -Recurse | Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC\d+\.CRT\\' -and $_.FullName -notmatch '\\onecore\\' } | Sort-Object FullName -Descending | Select-Object -First 1
 if(!$crt){throw 'MSVC app-local redistributable DLLs not found.'}
 Copy-Item "$($crt.DirectoryName)/*.dll" $out -Force
+# Automatic subtitles: whisper.cpp's Parakeet engine and the OpenMP runtime it needs. The model is downloaded on demand.
+$openmp=Get-ChildItem (Split-Path $crt.DirectoryName -Parent) -Filter vcomp140.dll -Recurse | Select-Object -First 1
+if(!$openmp){throw 'MSVC OpenMP redistributable not found.'}
+New-Item -ItemType Directory -Force "$out/tools/speech" | Out-Null
+Copy-Item .deps/parakeet/* "$out/tools/speech" -Exclude ggml-vulkan.dll -Force
+# Loaded only to run on the graphics card (src/speech/Transcriber.cpp).
+if(Test-Path .deps/parakeet/ggml-vulkan.dll){New-Item -ItemType Directory -Force "$out/tools/speech/gpu" | Out-Null;Copy-Item .deps/parakeet/ggml-vulkan.dll "$out/tools/speech/gpu" -Force}
+else{Write-Warning 'ggml-vulkan.dll is missing: subtitles will only use the processor (packaging/parakeet/build-vulkan.ps1).'}
+Copy-Item $openmp.FullName "$out/tools/speech" -Force
+Copy-Item packaging/parakeet/LICENSE-whisper.cpp.txt "$out/licenses/whisper.cpp.txt" -Force
 # Developer tests use the same libraries as the portable build.
 Copy-Item build/core_tests.exe $out -Force
 Copy-Item build/media_tests.exe $out -Force
-Copy-Item build/archive_tests.exe,build/kill_tests.exe,build/cfclip.exe $out -Force
+Copy-Item build/archive_tests.exe,build/kill_tests.exe,build/share_tests.exe,build/speech_tests.exe,build/cfclip.exe $out -Force
 Copy-Item build/ClipForgeFixture.exe $out -Force
 Copy-Item .deps/Qt/6.8.3/msvc2022_64/plugins/platforms/qoffscreen.dll "$out/platforms" -Force
 Copy-Item .deps/Qt/6.8.3/msvc2022_64/bin/Qt6Test.dll $out -Force
@@ -60,7 +70,7 @@ foreach($dup in Get-ChildItem "$out/obs/bin/64bit" -Filter '*.dll' -File){
 $files=Get-ChildItem $out -Recurse -File
 Write-Host ('Package size: {0:N0} MB in {1} files' -f (($files|Measure-Object Length -Sum).Sum/1MB),$files.Count)
 $files|Sort-Object Length -Descending|Select-Object -First 25|ForEach-Object{Write-Host ('{0,8:N1} MB  {1}' -f ($_.Length/1MB),$_.FullName.Substring($out.Length+1))}
-if(!$SkipZip){$zipTool=if(Test-Path 'C:\Program Files\7-Zip\7z.exe'){'C:\Program Files\7-Zip\7z.exe'}else{(Get-Command 7z.exe).Source}; if(Test-Path "$root/dist/ClipForge-Windows-x64.zip"){Remove-Item "$root/dist/ClipForge-Windows-x64.zip" -Force};& $zipTool a -tzip -mm=Deflate '-mx=9' '-mmt=2' '-xr!core_tests.exe' '-xr!media_tests.exe' '-xr!archive_tests.exe' '-xr!kill_tests.exe' '-xr!cfclip.exe' '-xr!ClipForgeFixture.exe' '-xr!ClipForge-Fixed.exe' '-xr!Qt6Test.dll' '-xr!qoffscreen.dll' '-xr!*.pdb' "$root/dist/ClipForge-Windows-x64.zip" "$out/*" | Out-Null;if($LASTEXITCODE){throw 'ZIP failed (a full 7-Zip installation with ZIP support is required).'}}
+if(!$SkipZip){$zipTool=if(Test-Path 'C:\Program Files\7-Zip\7z.exe'){'C:\Program Files\7-Zip\7z.exe'}else{(Get-Command 7z.exe).Source}; if(Test-Path "$root/dist/ClipForge-Windows-x64.zip"){Remove-Item "$root/dist/ClipForge-Windows-x64.zip" -Force};& $zipTool a -tzip -mm=Deflate '-mx=9' '-mmt=2' '-xr!core_tests.exe' '-xr!media_tests.exe' '-xr!archive_tests.exe' '-xr!kill_tests.exe' '-xr!share_tests.exe' '-xr!speech_tests.exe' '-xr!cfclip.exe' '-xr!ClipForgeFixture.exe' '-xr!ClipForge-Fixed.exe' '-xr!Qt6Test.dll' '-xr!qoffscreen.dll' '-xr!*.pdb' "$root/dist/ClipForge-Windows-x64.zip" "$out/*" | Out-Null;if($LASTEXITCODE){throw 'ZIP failed (a full 7-Zip installation with ZIP support is required).'}}
 Write-Host "Portable application: $out/ClipForge.exe"
 $compiler='C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 if((Test-Path $compiler) -and !$SkipZip){& $compiler "/DSourceDir=$out" "$root/packaging/ClipForge.iss";if($LASTEXITCODE){throw 'Installer compilation failed.'}}

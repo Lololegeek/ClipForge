@@ -54,12 +54,16 @@ ClipForge tourne en arrière-plan pendant que tu joues. Appuie sur **F8** et il 
 | **Replay** | Tampon compressé en mémoire via libobs. Durée et mémoire réglables (60 s et 512 Mo par défaut). Une sauvegarde à la fois, protégée contre le spam de raccourci. |
 | **Capture** | Écran (Windows Graphics Capture, repli DXGI signalé), fenêtre (WGC, repli BitBlt signalé) et source de jeu OBS standard. Sortie MP4. |
 | **Encodage** | Choix automatique AMF, NVENC ou QSV, avec repli x264 si le GPU ne répond pas. H.264 par défaut, 1080p60, 16 Mbit/s. |
-| **Audio** | Son système WASAPI, son d'une seule application, micro facultatif (désactivé par défaut). Une piste AAC mixée. |
+| **Audio** | Son système WASAPI, son d'une seule application, micro facultatif (désactivé par défaut). Pistes séparées facultatives : jeu, micro, et voix Discord. |
 | **Raccourci** | F8 par défaut, réglable de F1 à F24. Conflit signalé, pas de collision silencieuse. |
 | **Notification** | Confirmation en jeu de 3 secondes à chaque clip sauvegardé (fenêtre ou plein écran sans bordure). |
 | **Kills** | Repérés pendant la partie (19 jeux ou séries prévus) et montrés sur la barre de lecture. Clip automatique facultatif, tri et filtre par nombre de kills. Rien n'est lu dans la mémoire du jeu. |
 | **Bibliothèque** | SQLite, miniatures, recherche, tri, favoris, étiquettes, renommage, corbeille, import, fichiers manquants signalés. Clips au format `.cfclip`, ouverts d'un double-clic depuis l'Explorateur, avec « Exporter en MP4 » au clic droit. |
-| **Éditeur** | Découpe précise, plusieurs passages depuis une même source, vitesse, gain, annuler/rétablir, projets enregistrés. Export MP4 H.264 ou HEVC. Les originaux sont conservés. |
+| **Éditeur** | Découpe précise, plusieurs passages depuis une même source, vitesse, gain, annuler/rétablir, projets enregistrés. Ralenti et zoom sur un kill en un clic, textes à l'image, sous-titres automatiques, recadrage vertical. Export sans perte quand seuls le début et la fin sont coupés, sinon MP4 H.264 ou HEVC. Les originaux sont conservés. |
+| **Sous-titres** | Ce que tu dis est écrit tout seul, en français et dans 24 autres langues, avec Parakeet Ultra et whisper.cpp. Tout se passe sur ton PC : carte graphique si possible, sinon processeur. |
+| **Best-of** | Les meilleurs kills d'une partie réunis dans une vidéo, à la demande ou tout seul quand tu fermes le jeu (facultatif). |
+| **Stats** | Kills par jour et par jeu, records, meilleur clip de la semaine. Tout reste sur le PC. |
+| **Téléphone** | Un QR code à scanner, et la vidéo passe par ton Wi-Fi, sans cloud. |
 | **Jeux** | Profils par jeu, démarrage automatique pour les profils connus au premier plan. Un processus inconnu n'est jamais pris pour un jeu. |
 | **Réglages** | Fichier JSON validé et écrit de façon atomique, import et export de la configuration, démarrage avec Windows, mises à jour GitHub facultatives. |
 
@@ -87,8 +91,9 @@ Mesures faites le **24 novembre 2026** sur le build **1.0.1**, avec **Ryzen 7 87
 ## ⚠️ Limites connues
 
 - Pas de tampon temporaire sur disque : la mémoire est la seule réserve de replay.
-- Une seule piste audio mixée, pas de vumètre en direct, pas de changement d'appareil à chaud.
-- L'éditeur réencode toujours l'export ; pas de recadrage vertical, de texte ni de sous-titres.
+- Pas de vumètre en direct, pas de changement d'appareil à chaud.
+- L'export sans perte commence sur une image clé : il peut garder un peu plus d'images au début que la découpe demandée.
+- Les sous-titres automatiques demandent de télécharger une fois un modèle de 669 Mo, et se relisent : un mot crié ou couvert par le jeu peut être mal compris.
 - Non couvert par les tests documentés : Windows 10, une VM propre, et l'impact FPS instrumenté en jeu.
 
 ## 🛠️ Démarrage rapide

@@ -54,11 +54,11 @@ RowLayout {
             }
             Keys.onReturnPressed: {
                 editingFinished();
-                header.view.forceActiveFocus();
+                header.view.takeKeys();
             }
             Keys.onEscapePressed: {
                 text = Qt.binding(() => header.clip.name || "");
-                header.view.forceActiveFocus();
+                header.view.takeKeys();
             }
             background: Rectangle {
                 radius: 5

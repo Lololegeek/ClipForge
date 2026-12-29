@@ -76,6 +76,8 @@ ColumnLayout {
         draft.pushToTalk = pushToTalk.checked;
         draft.clipSeconds = Number(clipSeconds.text);
         draft.separateTracks = separateTracks.checked;
+        draft.voiceTrack = voiceTrack.checked;
+        draft.bestOfAuto = bestOfAuto.checked;
         draft.saveSound = saveSound.checked;
         draft.fileTemplate = fileTemplate.text;
         draft.gameFolders = gameFolders.checked;
@@ -452,6 +454,13 @@ ColumnLayout {
                 color: Theme.secondary
                 font.pixelSize: 12
             }
+            CCheck {
+                id: voiceTrack
+                visible: separateTracks.checked
+                enabled: settings.stopped
+                text: "Séparer aussi Discord du jeu (tout le son du PC seulement)"
+                checked: settings.draft.voiceTrack
+            }
             Rectangle {
                 Layout.fillWidth: true
                 height: 1
@@ -555,6 +564,12 @@ ColumnLayout {
                 text: settings.draft.playerNames
                 placeholderText: "Pseudo1, Pseudo2"
                 Layout.fillWidth: true
+            }
+            CCheck {
+                id: bestOfAuto
+                enabled: killDetection.checked
+                text: "Préparer un best-of en quittant le jeu (dès deux kills clippés)"
+                checked: settings.draft.bestOfAuto
             }
             CCheck {
                 id: killAutoClip

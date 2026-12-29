@@ -14,6 +14,7 @@ Item {
     Key { sequence: "Space"; onActivated: keys.t.toggle() }
     Key { sequence: "S"; enabled: keys.editing; onActivated: keys.view.split() }
     Key { sequence: "Delete"; enabled: keys.editing; onActivated: keys.view.toggleKeep() }
+    Key { sequence: "Z"; enabled: keys.editing; onActivated: keys.view.toggleFocus() }
     Key { sequence: "I"; enabled: keys.editing; onActivated: keys.view.edge("start") }
     Key { sequence: "O"; enabled: keys.editing; onActivated: keys.view.edge("end") }
     Key { sequence: "R"; onActivated: keys.view.toggleMarker() }
@@ -28,7 +29,7 @@ Item {
     Key { sequence: ","; onActivated: { keys.t.pause(); keys.t.step(-1 / 30); } }
     Key { sequence: "."; onActivated: { keys.t.pause(); keys.t.step(1 / 30); } }
     Key { sequences: [StandardKey.Undo]; enabled: keys.ready && appController.canUndo; onActivated: appController.undo() }
-    Key { sequences: [StandardKey.Redo, "Ctrl+Y"]; enabled: keys.ready && appController.canRedo; onActivated: appController.redo() }
+    Key { sequences: [StandardKey.Redo]; enabled: keys.ready && appController.canRedo; onActivated: appController.redo() }
     Key { sequences: [StandardKey.Copy]; onActivated: appController.copyShareable(appController.selected.path) }
     Key { sequence: "Ctrl+E"; onActivated: keys.view.shareRequested() }
     Key { sequence: "F2"; onActivated: keys.view.renameRequested() }

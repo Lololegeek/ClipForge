@@ -39,6 +39,8 @@ QJsonObject Settings::json() const {
     STR(cleanupGB);
     STR(cleanupDays);
     STR(separateTracks);
+    STR(voiceTrack);
+    STR(bestOfAuto);
     STR(pushToTalk);
     STR(saveSound);
     STR(systemVolume);
@@ -108,6 +110,8 @@ Settings Settings::fromJson(const QJsonObject &o) {
     I(killBefore);
     I(killAfter);
     B(separateTracks);
+    B(voiceTrack);
+    B(bestOfAuto);
     B(pushToTalk);
     B(saveSound);
     B(discordAuto);
@@ -191,7 +195,7 @@ const QStringList &Settings::appKeys() {
         "saveKey",     "markerKey",      "micKey",      "pushToTalk",      "saveSound",      "fileTemplate",
         "gameFolders", "discordWebhook", "discordAuto", "discordPresence", "highCompression",
         "killDetection", "killAutoClip", "playerNames", "killMinimum", "killBefore", "killAfter",
-        "newUi",       "newUiIntro"};
+        "newUi",       "newUiIntro",     "bestOfAuto"};
     return k;
 }
 Settings Settings::load(const QString &p) {
