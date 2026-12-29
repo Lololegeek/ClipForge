@@ -11,18 +11,18 @@ runs:
         path: |
           .deps/ffmpeg-mini
           .deps/release-notices/ffmpeg-7.1.1
-        key: ffmpeg-mini-${{ hashFiles('packaging/ffmpeg-mini/**', '.github/actions/ffmpeg-mini/action.yml') }}
+        key: ffmpeg-mini-${{ hashFiles('packaging/ffmpeg-mini/**', '!packaging/ffmpeg-mini/*.md', '.github/actions/ffmpeg-mini/action.yml') }}
     - name: Install MSYS2
       if: steps.cache.outputs.cache-hit != 'true'
       uses: msys2/setup-msys2@v2
       with:
-        msystem: MINGW64
+        msystem: UCRT64
         update: true
         install: >-
           make patch diffutils
-          mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
-          mingw-w64-x86_64-x264 mingw-w64-x86_64-x265 mingw-w64-x86_64-libwebp
-          mingw-w64-x86_64-svt-av1 mingw-w64-x86_64-opus mingw-w64-x86_64-dav1d mingw-w64-x86_64-zlib
+          mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
+          mingw-w64-ucrt-x86_64-x264 mingw-w64-ucrt-x86_64-x265 mingw-w64-ucrt-x86_64-libwebp
+          mingw-w64-ucrt-x86_64-svt-av1 mingw-w64-ucrt-x86_64-opus mingw-w64-ucrt-x86_64-dav1d mingw-w64-ucrt-x86_64-zlib
     - name: Download FFmpeg sources
       if: steps.cache.outputs.cache-hit != 'true'
       shell: pwsh
@@ -37,6 +37,17 @@ runs:
       if: steps.cache.outputs.cache-hit != 'true'
       shell: msys2 {0}
       run: bash packaging/ffmpeg-mini/build.sh
+    # Lets a new build be compared with the previous one before a release uses it.
+    - name: Keep the new build
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ffmpeg-mini
+        path: |
+          .deps/ffmpeg-mini
+          .deps/release-notices/ffmpeg-7.1.1
+        include-hidden-files: true
+        retention-days: 7
     - name: Add FFmpeg to PATH
       shell: pwsh
       run: Add-Content $env:GITHUB_PATH (Resolve-Path .deps/ffmpeg-mini/bin).Path

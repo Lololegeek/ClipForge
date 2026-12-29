@@ -1,5 +1,5 @@
-export PATH=/mingw64/bin:/usr/bin
-export PKG_CONFIG_PATH=/mingw64/lib/pkgconfig
+export PATH="$MINGW_PREFIX/bin:/usr/bin"
+export PKG_CONFIG_PATH="$MINGW_PREFIX/lib/pkgconfig"
 deps="$(cd "$(dirname "$0")/../.." && pwd)/.deps"
 cd "$deps/ffmpeg-build/ffmpeg-7.1.1" || exit 1
 ./configure --prefix="$deps/ffmpeg-build/out" --target-os=mingw32 --arch=x86_64 \
