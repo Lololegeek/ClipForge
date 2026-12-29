@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ClipForge VERSION 1.4.1 LANGUAGES CXX)
+project(ClipForge VERSION 1.5.0 LANGUAGES CXX)
 if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "inclusion du fichier")
   # Some French-only MSVC kits emit UTF-8 but CMake probes the prefix as OEM text.
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier :  ")
@@ -57,25 +57,25 @@ target_include_directories(clipforge_core PUBLIC src)
 target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia Qt6::Network obs user32 shell32 advapi32 psapi ole32 oleaut32 runtimeobject version)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
  src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/KillActions.cpp src/app/ClipArchiveActions.cpp
- src/app/UiScript.cpp src/app/UiScript.h)
+ src/app/UiScript.cpp src/app/UiScript.h src/app/WindowFrame.cpp src/app/WindowFrame.h)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
   set(CLIPFORGE_DISCORD_APP_ID "1565500101672042606")
 endif()
-target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.4.1"
+target_compile_definitions(ClipForge PRIVATE CF_VERSION="${PROJECT_VERSION}" CF_VERSION_LABEL="1.5.0"
   CF_DISCORD_APP_ID="${CLIPFORGE_DISCORD_APP_ID}")
 configure_file(packaging/windows.rc.in "${CMAKE_BINARY_DIR}/windows.rc" @ONLY)
 set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" PROPERTIES
   OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/assets/ClipForge.ico")
 target_sources(ClipForge PRIVATE "${CMAKE_BINARY_DIR}/windows.rc")
-target_link_libraries(ClipForge PRIVATE clipforge_core Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Network dbghelp)
+target_link_libraries(ClipForge PRIVATE clipforge_core Qt6::GuiPrivate Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Network dbghelp)
 # The new interface (Paramètres > Nouvelle interface) is made of many small files: every one of them is shipped.
 file(GLOB_RECURSE CLIPFORGE_NEXT_UI RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ui/next/*.qml ui/next/*.js ui/next/*.svg)
 qt_add_resources(ClipForge ui PREFIX "/" FILES
  ${CLIPFORGE_NEXT_UI} ui/shell/ClassicShell.qml
  ui/App.qml ui/theme/Theme.qml ui/theme/qmldir
- ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml ui/components/KillTicks.qml ui/components/KillBadge.qml
+ ui/components/WindowControls.qml ui/components/ActionButton.qml ui/components/Panel.qml ui/components/CField.qml ui/components/HotkeyField.qml ui/components/CCombo.qml ui/components/CSlider.qml ui/components/CDialog.qml ui/components/CMenu.qml ui/components/CMenuItem.qml ui/components/CMenuSeparator.qml ui/components/Onboarding.qml ui/components/UpdateDialog.qml ui/components/GameDialog.qml ui/components/CCheck.qml ui/components/Slideshow.qml ui/components/NewInterfaceCard.qml ui/components/KillTicks.qml ui/components/KillBadge.qml
  ui/pages/HomePage.qml ui/pages/ClipsPage.qml ui/pages/RecordPage.qml
  ui/pages/EditorPage.qml ui/pages/GamesPage.qml ui/pages/SettingsPage.qml
  assets/icons/home.svg assets/icons/clips.svg assets/icons/record.svg

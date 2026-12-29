@@ -97,7 +97,7 @@ const ENCODERS = [
     status: "todo",
     note: "Détecté et sélectionnable, pas encore testé sur du matériel NVIDIA.",
   },
-  { name: "Intel QSV", status: "todo", note: "Détecté et sélectionnable, pas encore testé." },
+  { name: "Intel QSV", status: "ok", note: "Testé, fonctionne sur du matériel Intel." },
   {
     name: "HEVC / AV1",
     status: "todo",
@@ -206,7 +206,7 @@ export function LimitsSection() {
         encore là.
       </SectionTitle>
       <p className="text-muted mt-6 max-w-xl text-lg">
-        ClipForge en est à la version 1.4. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
+        ClipForge en est à la version 1.5. Voilà, sans arrondir, ce qui est vérifié et ce qui ne
         l’est pas.
       </p>
       <div className="mt-14 grid gap-12 lg:grid-cols-[5fr_7fr] lg:gap-20">
@@ -231,7 +231,7 @@ export function LimitsSection() {
           <h3 className="mb-5 text-xl font-semibold">Pas encore testé, ou absent</h3>
           <ul className="grid gap-3.5">
             {[
-              "NVENC, QSV, HEVC et AV1 sur d’autres cartes graphiques",
+              "NVENC, HEVC et AV1 sur d’autres cartes graphiques",
               "Comportement avec de vrais jeux et leurs anti-triche",
               "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
               "Overlay de notifications : plein écran exclusif non vérifié",

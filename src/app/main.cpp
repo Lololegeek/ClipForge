@@ -1,5 +1,6 @@
 #include "Controller.h"
 #include "UiScript.h"
+#include "WindowFrame.h"
 #include "platform/FileAssociation.h"
 #include "platform/LaunchRequest.h"
 #include "playback/PlaybackAudio.h"
@@ -165,8 +166,10 @@ int main(int argc, char **argv) {
                     readLines();
             }
         });
+        cf::WindowFrame frame;
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("appController", &controller);
+        engine.rootContext()->setContextProperty("windowFrame", &frame);
         engine.rootContext()->setContextProperty("clipLibrary", controller.library());
         qInfo("Loading QML");
         engine.load(QUrl("qrc:/ui/App.qml"));
@@ -182,7 +185,8 @@ int main(int argc, char **argv) {
             window->raise();
             window->requestActivate();
         });
-        if(args.contains("--offscreen-window")){window->setFlags(window->flags()|Qt::Tool|Qt::WindowDoesNotAcceptFocus);window->setPosition(-8000,-8000);}
+        if(args.contains("--offscreen-window")){window->setFlags(window->flags()|Qt::WindowDoesNotAcceptFocus);window->setProperty("_q_showWithoutActivating",true);window->setPosition(-8000,-8000);}
+        frame.attach(window);
         // An export from Explorer runs in the background: the window opens only for "Ouvrir".
         if (test || args.contains("--headless") || launch.action == cf::LaunchRequest::ExportMp4)
             window->hide();

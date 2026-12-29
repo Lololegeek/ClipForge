@@ -44,6 +44,21 @@ ApplicationWindow {
     function fileUrl(p) {
         return p ? "file:///" + p.replace(/\\/g, "/") : "";
     }
+    // Maximized or full screen, the top of the window is outside the screen.
+    header: Item {
+        implicitHeight: windowFrame.inset
+    }
+    Binding {
+        target: windowFrame
+        property: "height"
+        value: appController.config.newUi ? 52 : 34
+    }
+    WindowControls {
+        anchors.right: parent.right
+        height: windowFrame.height
+        z: 2000 // over the full-window screens too
+        visible: window.visibility !== Window.FullScreen
+    }
     onClosing: function (close) {
         close.accepted = appController.quitting;
         if (appController.quitting)

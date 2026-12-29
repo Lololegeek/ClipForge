@@ -5,6 +5,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QScreen>
+#include <algorithm>
 #include <windows.h>
 namespace cf {
 namespace {
@@ -19,7 +20,7 @@ QColor accent(Overlay::Kind k) {
     }
 }
 } // namespace
-Overlay::Overlay(QWidget *parent) : QWidget(parent), fade_(this, "windowOpacity") {
+Overlay::Overlay(QWidget *parent) : QWidget(parent) {
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput |
                    Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
@@ -33,12 +34,27 @@ Overlay::Overlay(QWidget *parent) : QWidget(parent), fade_(this, "windowOpacity"
     connect(&hide_, &QTimer::timeout, this, &Overlay::dismiss);
     spin_.setInterval(33);
     connect(&spin_, &QTimer::timeout, this, qOverload<>(&QWidget::update));
-    connect(&fade_, &QPropertyAnimation::finished, this, [this] {
-        if (windowOpacity() < 0.01) {
-            spin_.stop();
-            QWidget::hide();
-        }
-    });
+    fade_.setInterval(16);
+    fade_.setTimerType(Qt::PreciseTimer);
+    connect(&fade_, &QTimer::timeout, this, &Overlay::fadeStep);
+}
+void Overlay::fade(double to, int ms) {
+    fadeFrom_ = windowOpacity();
+    fadeTo_ = to;
+    fadeTime_ = ms;
+    fadeClock_.start();
+    fade_.start();
+}
+void Overlay::fadeStep() {
+    const double t = std::min(1.0, double(fadeClock_.elapsed()) / fadeTime_);
+    setWindowOpacity(fadeFrom_ + (fadeTo_ - fadeFrom_) * t);
+    if (t < 1)
+        return;
+    fade_.stop();
+    if (fadeTo_ == 0) {
+        spin_.stop();
+        QWidget::hide();
+    }
 }
 void Overlay::place() {
     auto screen = QGuiApplication::screenAt(QCursor::pos());
@@ -68,17 +84,13 @@ void Overlay::show(const QString &title, const QString &subtitle, Kind kind) {
         setWindowOpacity(0);
         QWidget::show();
     }
-    fade_.stop();
-    fade_.setDuration(140);
-    fade_.setEndValue(1.0);
-    fade_.start();
+    // Back over the windows that came to the front since the last message, without taking the focus.
+    SetWindowPos(reinterpret_cast<HWND>(winId()), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    fade(1, 140);
     update();
 }
 void Overlay::dismiss() {
-    fade_.stop();
-    fade_.setDuration(280);
-    fade_.setEndValue(0.0);
-    fade_.start();
+    fade(0, 280);
 }
 void Overlay::paintEvent(QPaintEvent *) {
     QPainter p(this);
