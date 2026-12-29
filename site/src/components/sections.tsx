@@ -90,14 +90,13 @@ export function JourneySection() {
 }
 
 const ENCODERS = [
-  { name: "AMD AMF", status: "ok", note: "H.264 testé sur la machine de développement." },
-  { name: "x264", status: "ok", note: "Repli logiciel H.264, testé." },
-  { name: "NVENC", status: "ok", note: "Testé, fonctionne sur du matériel NVIDIA." },
-  { name: "Intel QSV", status: "ok", note: "Testé, fonctionne sur du matériel Intel." },
+  { name: "AMD AMF", note: "H.264 testé sur la machine de développement." },
+  { name: "x264", note: "Repli logiciel H.264, testé." },
+  { name: "NVENC", note: "Testé, fonctionne sur du matériel NVIDIA." },
+  { name: "Intel QSV", note: "Testé, fonctionne sur du matériel Intel." },
   {
     name: "HEVC / AV1",
-    status: "todo",
-    note: "Disponibles avec un encodeur matériel compatible, non testés.",
+    note: "Testés sur AMD, NVIDIA et Intel, avec un encodeur matériel compatible.",
   },
 ] as const;
 
@@ -141,8 +140,8 @@ export function TechSection() {
           <p className="text-accent pt-1 font-mono text-sm tracking-wider uppercase">Encodage</p>
           <div>
             <p className="text-muted max-w-2xl">
-              Encodeurs matériels détectés au lancement, repli sur x264. Survole une puce pour voir
-              ce qui a réellement été testé.
+              Encodeurs matériels détectés au lancement, repli sur x264. Tous sont testés :
+              survole une puce pour le détail.
             </p>
             <ul className="mt-4 flex flex-wrap gap-2">
               {ENCODERS.map((e) => (
@@ -152,29 +151,14 @@ export function TechSection() {
                       type="button"
                       className="border-line bg-surface inline-flex cursor-help items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm"
                     >
-                      <span
-                        className={cn(
-                          "size-2 rounded-full",
-                          e.status === "ok" ? "bg-ok" : "bg-warn",
-                        )}
-                      />
+                      <span className="bg-ok size-2 rounded-full" />
                       {e.name}
-                      <span className="sr-only">
-                        {e.status === "ok" ? " (testé)" : " (non testé)"}
-                      </span>
+                      <span className="sr-only"> (testé)</span>
                     </button>
                   </Tooltip>
                 </li>
               ))}
             </ul>
-            <p className="text-muted mt-3 flex gap-4 text-[0.8125rem]">
-              <span className="inline-flex items-center gap-1.5">
-                <i className="bg-ok size-2 rounded-full" /> testé
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="bg-warn size-2 rounded-full" /> pas encore testé
-              </span>
-            </p>
           </div>
         </div>
         {SPECS.map(([k, v], i) => (
@@ -211,9 +195,9 @@ export function LimitsSection() {
           <ul className="grid gap-3.5">
             {[
               "Capture écran et replay avec AMF H.264 et x264",
-              "Encodage NVENC sur NVIDIA et QSV sur Intel",
+              "Encodage NVENC sur NVIDIA, QSV sur Intel, HEVC et AV1",
               "Valorant et Fortnite, avec leur anti-triche, en plein écran exclusif",
-              "Installation sur une machine vierge",
+              "Windows 11, Windows 10 et installation sur une machine vierge",
               "Cohérence audio/vidéo des fichiers exportés",
               "Bibliothèque, montage, export et sauvegarde atomique des réglages",
             ].map((t) => (
@@ -230,11 +214,9 @@ export function LimitsSection() {
           <h3 className="mb-5 text-xl font-semibold">Pas encore testé, ou absent</h3>
           <ul className="grid gap-3.5">
             {[
-              "HEVC et AV1 sur d’autres cartes graphiques",
               "Détection des kills : testée avec des parties simulées, pas encore dans chaque jeu",
               "Sous-titres automatiques : accélération vérifiée sur une carte AMD, pas encore sur NVIDIA ni Intel",
               "Replay uniquement en RAM, pas sur disque",
-              "Windows 10 : pas encore vérifié",
             ].map((t) => (
               <li
                 key={t}
