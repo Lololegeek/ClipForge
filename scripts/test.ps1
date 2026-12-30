@@ -10,6 +10,8 @@ if($LASTEXITCODE){throw 'Archive (.cfclip) tests failed.'}
 if($LASTEXITCODE){throw 'Kill detection tests failed.'}
 & ./dist/ClipForge/share_tests.exe -o artifacts/share.txt,txt
 if($LASTEXITCODE){throw 'Editing and sharing tests failed.'}
+& ./dist/ClipForge/export_tests.exe -o artifacts/exports.txt,txt
+if($LASTEXITCODE){throw 'Export tests failed.'}
 & ./dist/ClipForge/speech_tests.exe -o artifacts/speech.txt,txt
 if($LASTEXITCODE){throw 'Automatic subtitle tests failed.'}
 & ./scripts/test_interface.ps1

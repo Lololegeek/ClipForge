@@ -37,6 +37,24 @@
 10000 eval appController.lastExport.endsWith("/Exports/Alpha 2 Test (2).mp4") && appController.message.startsWith("Fichier copi")
 100 eval clipLibrary.totals().count === 2
 
+# Every other format of the "Partager" panel, checked by test_interface.ps1
+100 eval (appController.shareClip({ format: "gif", height: 240, fps: 15, label: "Anim" }, ""), appController.exportBusy)
+15000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Anim.gif")
+100 eval (appController.shareClip({ format: "webp", height: 240, fps: 20, label: "Anim" }, ""), appController.exportBusy)
+15000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Anim.webp")
+100 eval (appController.shareClip({ format: "mp4", codec: "hevc", fps: 30, label: "HEVC" }, ""), appController.exportBusy)
+15000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 HEVC.mp4")
+100 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Badge", watermark: true, watermarkCorner: 3 }, ""), appController.exportBusy)
+10000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Badge.mp4")
+100 eval (appController.setCrop(0.25, 0.25, 0.5, 0.5), appController.edit.cropped)
+100 eval (appController.shareClip({ format: "mp4", fps: 30, label: "Cadre" }, ""), appController.exportBusy)
+10000 eval !appController.exportBusy && appController.lastExport.endsWith("/Exports/Alpha 2 Cadre.mp4")
+100 eval (appController.undo(), !appController.edit.cropped)
+100 eval clipLibrary.totals().count === 2
+
+# A path becomes an address without losing its accents, "#" and "%"
+100 eval window.fileUrl("C:\\Clips d'\u00e9t\u00e9\\100% #1.mp4") === "file:///C:/Clips d'\u00e9t\u00e9/100%25 %231.mp4"
+
 # copyShareable: a .cfclip is turned into an MP4 first
 100 eval (appController.copyShareable("C:/absent.cfclip"), appController.message === "Fichier introuvable.")
 100 eval (appController.copyShareable(clipLibrary.browse("Beta", "*", false)[0].path), appController.message.startsWith("Pr"))
