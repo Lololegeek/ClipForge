@@ -1,5 +1,6 @@
 #include "Controller.h"
 #include "archive/ClipArchive.h"
+#include "library/ClipPath.h"
 #include "platform/WindowCatalog.h"
 #include <QApplication>
 #include <QClipboard>
@@ -46,7 +47,7 @@ void Controller::scan() {
         }
         if (f.lastModified().secsTo(now) < 6) // still being written
             continue;
-        auto it = known.constFind(f.absoluteFilePath());
+        auto it = known.constFind(clipPathKey(f.absoluteFilePath()));
         if (it == known.cend() || it.value() != f.size())
             fresh << f;
     }

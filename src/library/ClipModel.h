@@ -43,6 +43,7 @@ class ClipModel : public QAbstractListModel {
     }
     // Games present in the library with their clip count, most clips first.
     QVariantList gameList() const;
+    // Files are found whatever the case and slashes of their path, here and below (see ClipPath.h).
     // Game recorded for a clip file, empty when unknown.
     QString gameOf(QString path) const;
     Q_INVOKABLE int favoriteMany(QVariantList ids, bool value);
@@ -62,9 +63,9 @@ class ClipModel : public QAbstractListModel {
     // Points a clip at its new file and size; false when no clip has the old path.
     bool moveFile(QString from, QString to, qint64 size);
     void reload();
+    // clipPathKey -> size of the clips that already have a thumbnail.
     QHash<QString, qint64> knownFiles() const;
     // The library row of a file, whatever the search filter shows; empty when the file is not in the library.
-    // Windows paths ignore case and both slashes.
     QVariantMap byPath(const QString &path) const;
     // ----- Library browser of the new interface (ClipBrowser.cpp): independent of the filter above. -----
     // game: "*" for every game, "" for clips without one. order and minKills: see filter().
@@ -103,6 +104,8 @@ class ClipModel : public QAbstractListModel {
     static const QString kKillCount;
     static QString orderBy(const QString &order);
     int rowOf(int id) const;
+    // Id of the clip stored in this file; -1 when there is none.
+    int idOf(const QString &path) const;
     void patch(int row, const QVariantMap &values, const QList<int> &roles);
 };
 } // namespace cf
