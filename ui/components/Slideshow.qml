@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtMultimedia
 import ClipForge.Playback 1.0
 import "../theme"
+import "../shared/files.js" as Files
 
 // Plays a list of clips one after another, then shows a recap of the collection, slide by slide.
 FocusScope {
@@ -38,7 +39,7 @@ FocusScope {
         load();
     }
     function fileUrl(p) {
-        return p ? "file:///" + String(p).replace(/\\/g, "/") : "";
+        return Files.toUrl(p);
     }
     function load() {
         paused = false;
