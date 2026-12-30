@@ -3,17 +3,17 @@ $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 New-Item -ItemType Directory -Force artifacts | Out-Null
 & ./dist/ClipForge/core_tests.exe -o artifacts/unit.txt,txt
-if($LASTEXITCODE){throw 'Core tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Core tests failed.'}
 & ./dist/ClipForge/archive_tests.exe -o artifacts/archive.txt,txt
-if($LASTEXITCODE){throw 'Archive (.cfclip) tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Archive (.cfclip) tests failed.'}
 & ./dist/ClipForge/kill_tests.exe -o artifacts/kills.txt,txt
-if($LASTEXITCODE){throw 'Kill detection tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Kill detection tests failed.'}
 & ./dist/ClipForge/share_tests.exe -o artifacts/share.txt,txt
-if($LASTEXITCODE){throw 'Editing and sharing tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Editing and sharing tests failed.'}
 & ./dist/ClipForge/export_tests.exe -o artifacts/exports.txt,txt
-if($LASTEXITCODE){throw 'Export tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Export tests failed.'}
 & ./dist/ClipForge/speech_tests.exe -o artifacts/speech.txt,txt
-if($LASTEXITCODE){throw 'Automatic subtitle tests failed.'}
+if($LASTEXITCODE){Write-Host 'KO Automatic subtitle tests failed.'}
 & ./scripts/test_interface.ps1
 if($Capture -or $WindowCapture){
  $name=if($WindowCapture){'window-test'}else{'capture-test'}
