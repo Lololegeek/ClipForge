@@ -67,7 +67,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredWidth: 420
             Layout.maximumWidth: 420
-            Layout.minimumWidth: 160
+            Layout.minimumWidth: window.width >= 1060 ? 160 : 90 // the smallest window has room for the icon and a word
             implicitHeight: 36
             hoverEnabled: true
             Accessible.name: "Rechercher un clip, une action ou un réglage"
@@ -92,6 +92,7 @@ Rectangle {
                     font.pixelSize: 14
                 }
                 Kbd {
+                    visible: window.width >= 1060
                     Layout.rightMargin: 8
                     text: "Ctrl K"
                 }
