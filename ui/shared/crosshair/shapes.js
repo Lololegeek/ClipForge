@@ -43,5 +43,5 @@ function create(id, color, image) {
     return layer;
 }
 function open(design) {
-    return { id: design.builtin ? "" : design.id || "", name: design.name, layers: design.layers.map(full) };
+    return { id: design.builtin ? "" : design.id || "", name: design.builtin ? design.name + " perso" : design.name, layers: design.layers.map(full) };
 }

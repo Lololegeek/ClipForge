@@ -352,8 +352,8 @@ class CrosshairTests : public QObject {
         QVERIFY(w.show(paintCrosshair(one(l)), centre));
         const HWND h = w.handle();
         const auto style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-        for (auto flag :
-             {WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW})
+        for (LONG_PTR flag : std::initializer_list<LONG_PTR>{WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST,
+                                                             WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW})
             QVERIFY(style & flag);
         QVERIFY(IsWindowVisible(h));
         QCOMPARE(GetForegroundWindow(), before);                 // the game keeps the keyboard
