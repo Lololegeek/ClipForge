@@ -1,0 +1,45 @@
+# Played by scripts/test_crosshair_page.ps1 on the packaged application (--ui-script). Every "eval" and "on" must give true; the
+# pictures ("shot") are kept with the test report. Nothing is shown over the screen in this mode.
+9000 eval (window.width = 1320, window.height = 840, window.page = 7) === 7
+100 eval crosshairs.presets.length >= 20 && crosshairs.mine.length === 0 && crosshairs.prefs.enabled === false
+900 shot viseur-galerie
+
+# Preferences: only what is asked changes, and a letter alone is refused as a shortcut
+100 eval crosshairs.update({ enabled: true, x: 3 }) && crosshairs.prefs.enabled && crosshairs.prefs.x === 3 && crosshairs.prefs.current === "std-classique"
+100 eval crosshairs.update({ hotkey: 65 }) && crosshairs.prefs.hotkey === 0
+100 eval (crosshairs.use("std-cible"), crosshairs.current.name === "Cible") && (crosshairs.use("absent"), crosshairs.prefs.current === "std-cible")
+100 eval crosshairs.update({ enabled: false, x: 0 })
+
+# Games
+100 eval (crosshairs.setGame("C:\\Jeux\\Exemple.exe", { name: "Exemple", design: "std-point", x: 1, y: 2 }), crosshairs.games.length === 1 && crosshairs.games[0].executable === "c:\\jeux\\exemple.exe" && !crosshairs.games[0].caution)
+100 eval (crosshairs.setGame("C:\\Riot\\VALORANT-Win64-Shipping.exe", { name: "Valorant" }), crosshairs.games.some(g => g.caution && !g.forbidden))
+100 eval (crosshairs.setGame("C:\\Steam\\Discovery.exe", { name: "The Finals" }), crosshairs.games.some(g => g.forbidden))
+700 shot viseur-par-jeu
+100 eval (crosshairs.games.map(g => g.executable).forEach(e => crosshairs.removeGame(e)), crosshairs.games.length === 0)
+
+# Editor: a ready-made crosshair is copied at the first change, then every change is kept by itself
+100 on crosshairPage (editing = crosshairs.find("std-quartiers"), editing.name === "Quartiers")
+600 on crosshairEditor (draft.design.layers.length === 2 && !draft.canUndo)
+100 on crosshairEditor (draft.edit({ size: 7 }), draft.edit({ size: 9 }), draft.past.length === 1 && crosshairs.mine.length === 0)
+800 eval crosshairs.mine.length === 1 && crosshairs.current.id === crosshairs.mine[0].id && crosshairs.current.layers[1].size === 9
+100 on crosshairEditor (draft.add("chevron"), draft.move(2, -1), draft.selected === 1 && draft.layer.shape === "chevron")
+100 on crosshairEditor (draft.edit({ color: "#ff3b4a", gap: 6 }), draft.rename("Mon premier"), true)
+900 shot viseur-editeur
+100 eval crosshairs.mine.length === 1 && crosshairs.mine[0].name === "Mon premier" && crosshairs.mine[0].layers.length === 3
+100 on crosshairEditor ([1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(() => draft.undo()), !draft.canUndo && draft.canRedo && draft.design.layers.length === 2)
+100 on crosshairPage (editing = null, crosshairs.mine.length === 1 && crosshairs.mine[0].layers[1].size !== 9)
+
+# Codes
+100 eval (crosshairs.copyCode(crosshairs.find("std-cercle")), crosshairs.clipboard().startsWith("CFV1-"))
+100 eval crosshairs.readCode(crosshairs.clipboard()).layers.length === 2 && Object.keys(crosshairs.readCode("bonjour")).length === 0
+100 eval crosshairs.save(crosshairs.readCode(crosshairs.clipboard())) !== "" && crosshairs.mine.length === 2 && crosshairs.mine[0].name === "Cercle"
+100 eval crosshairs.save({ name: "Vide", layers: [] }) === "" && crosshairs.mine.length === 2
+100 eval crosshairs.remove(crosshairs.prefs.current) && crosshairs.prefs.current === "std-classique" && !crosshairs.remove("std-point")
+
+# The other interface
+100 eval (window.width = 980, window.height = 700, true)
+800 shot viseur-petit
+100 eval (window.width = 1320, window.height = 840, appController.update({ newUi: !appController.config.newUi }))
+1500 eval window.page === 7
+800 shot viseur-autre-interface
+100 quit

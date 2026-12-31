@@ -28,6 +28,12 @@ void key(QQuickWindow *w, int code, Qt::KeyboardModifiers mods, const QString &t
     for (auto type : {QEvent::KeyPress, QEvent::KeyRelease})
         qt_handleKeyEvent(w, type, code, mods, text);
 }
+void evaluate(QObject *scope, const QString &code) {
+    QQmlExpression expression(qmlContext(scope), scope, code);
+    const auto result = expression.evaluate();
+    qInfo().noquote() << "ui-script:" << code << "=>"
+                      << (expression.hasError() ? "ERROR " + expression.error().toString() : result.toString());
+}
 void run(QQuickWindow *w, const QString &command, const QString &rest, const QString &shots) {
     const auto words = rest.split(' ', Qt::SkipEmptyParts);
     auto point = [&](int i) { return QPointF(words.value(i).toDouble(), words.value(i + 1).toDouble()); };
@@ -57,10 +63,12 @@ void run(QQuickWindow *w, const QString &command, const QString &rest, const QSt
                       Qt::NoModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(w, &e);
     } else if (command == "eval") {
-        QQmlExpression expression(qmlContext(w), w, rest);
-        const auto result = expression.evaluate();
-        qInfo().noquote() << "ui-script:" << rest << "=>"
-                          << (expression.hasError() ? "ERROR " + expression.error().toString() : result.toString());
+        evaluate(w, rest);
+    } else if (command == "on") { // on <objectName> <expression>: evaluated inside that item
+        if (auto *item = w->findChild<QObject *>(words.value(0)))
+            evaluate(item, rest.section(' ', 1));
+        else
+            qInfo().noquote() << "ui-script:" << rest << "=> ERROR no such item";
     } else if (command == "shot") {
         w->grabWindow().save(shots + "/" + rest + ".png");
     } else if (command == "quit") {

@@ -58,6 +58,7 @@ Popup {
             { name: "Importer une vidéo", icon: "plus", run: () => appController.importVideos() },
             { name: "Lire tous les clips à la suite", icon: "list", run: () => window.playClips(palette.library.clips.filter(c => !c.missing).reverse()) },
             { name: "Régler mes jeux", icon: "gear", run: () => window.page = 4 },
+            { name: "Choisir ou créer un viseur", icon: "target", run: () => window.page = 7 },
             { name: "Ouvrir le dossier des clips", icon: "folder", run: () => appController.reveal("") }
         ].filter(a => a);
     }

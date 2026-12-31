@@ -10,7 +10,7 @@ import "../shared"
 // so opening a clip from Windows or the tray works the same in both interfaces.
 FocusScope {
     id: shell
-    readonly property string view: window.page <= 2 ? "clips" : ["editor", "games", "settings", "stats"][window.page - 3]
+    readonly property string view: window.page <= 2 ? "clips" : ["editor", "games", "settings", "stats", "crosshair"][window.page - 3]
     property string setting: "" // setting to point at when Paramètres opens
     focus: true
     function openClip(id) {
@@ -22,7 +22,7 @@ FocusScope {
     function go(target) {
         if (target === "home")
             clipState.clearFilters();
-        window.page = target === "games" ? 4 : target === "settings" ? 5 : target === "editor" ? 3 : target === "stats" ? 6 : 1;
+        window.page = target === "games" ? 4 : target === "settings" ? 5 : target === "editor" ? 3 : target === "stats" ? 6 : target === "crosshair" ? 7 : 1;
     }
     LibraryState {
         id: clipState
@@ -86,6 +86,8 @@ FocusScope {
                     setSource("games/GamesView.qml", { library: clipState });
                 else if (at === "stats")
                     setSource("../shared/StatsView.qml");
+                else if (at === "crosshair")
+                    setSource("../shared/crosshair/CrosshairView.qml");
                 else
                     setSource("settings/SettingsView.qml", { wanted: shell.setting });
                 shell.setting = "";

@@ -48,7 +48,7 @@ Rectangle {
             }
         }
         Repeater {
-            model: [{ id: "clips", name: "Clips" }, { id: "games", name: "Jeux" }, { id: "stats", name: "Stats" }, { id: "settings", name: "Paramètres" }]
+            model: [{ id: "clips", name: "Clips" }, { id: "games", name: "Jeux" }, { id: "stats", name: "Stats" }, { id: "crosshair", name: "Viseur" }, { id: "settings", name: "Paramètres" }]
             PushButton {
                 required property var modelData
                 readonly property bool current: bar.view === modelData.id || bar.view === "editor" && modelData.id === "clips"
