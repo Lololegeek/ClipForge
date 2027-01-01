@@ -42,8 +42,8 @@ ApplicationWindow {
         immersive = on;
         window.visibility = on ? Window.FullScreen : visibilityBeforeImmersive;
     }
-    property var pageNames: ["Accueil", "Mes clips", "Capture", "Éditeur", "Jeux", "Paramètres", "Stats"]
-    readonly property var pageOrder: [0, 1, 2, 3, 6, 4, 5] // order of the classic sidebar
+    property var pageNames: ["Accueil", "Mes clips", "Capture", "Éditeur", "Jeux", "Paramètres", "Stats", "Viseur"]
+    readonly property var pageOrder: [0, 1, 2, 3, 6, 4, 7, 5] // order of the classic sidebar
     function fileUrl(p) {
         return Files.toUrl(p);
     }

@@ -1,5 +1,8 @@
 #include "CaptionItem.h"
 #include "Controller.h"
+#include "CrosshairController.h"
+#include "CrosshairGames.h"
+#include "CrosshairItem.h"
 #include "UiScript.h"
 #include "WindowFrame.h"
 #include "platform/FileAssociation.h"
@@ -67,6 +70,7 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<cf::PlaybackAudio>("ClipForge.Playback", 1, 0, "PlaybackAudio");
     qmlRegisterType<cf::CaptionItem>("ClipForge.Playback", 1, 0, "CaptionItem");
+    qmlRegisterType<cf::CrosshairItem>("ClipForge.Playback", 1, 0, "CrosshairItem");
     const auto args = app.arguments();
     bool test = args.contains("--self-test");
     // Explorer: "ClipForge.exe <clip>" (double-click) or "ClipForge.exe --export-mp4 <clip>" (right-click).
@@ -168,10 +172,16 @@ int main(int argc, char **argv) {
                     readLines();
             }
         });
+        const bool shown = !test && !args.contains("--ui-test") && !args.contains("--editor-test") &&
+                           !args.contains("--screenshot") && !args.contains("--ui-script");
+        cf::CrosshairController crosshairs(data, cf::crosshairGameTest(controller), shown);
+        QObject::connect(&crosshairs, &cf::CrosshairController::noticed, &controller,
+                         [&controller](const QString &text, bool error) { controller.notify(text, error); });
         cf::WindowFrame frame;
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("appController", &controller);
         engine.rootContext()->setContextProperty("windowFrame", &frame);
+        engine.rootContext()->setContextProperty("crosshairs", &crosshairs);
         engine.rootContext()->setContextProperty("clipLibrary", controller.library());
         qInfo("Loading QML");
         engine.load(QUrl("qrc:/ui/App.qml"));

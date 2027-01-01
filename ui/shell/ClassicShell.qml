@@ -61,7 +61,7 @@ RowLayout {
                         Image {
                             Layout.preferredWidth: 18
                             Layout.preferredHeight: 18
-                            source: "qrc:/assets/icons/" + ["home", "clips", "record", "edit", "games", "settings", "stats"][modelData] + ".svg"
+                            source: "qrc:/assets/icons/" + ["home", "clips", "record", "edit", "games", "settings", "stats", "crosshair"][modelData] + ".svg"
                         }
                         Text {
                             Layout.fillWidth: true
@@ -151,7 +151,7 @@ RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: window.immersive ? 0 : 30
-            source: "../pages/" + ["HomePage.qml", "ClipsPage.qml", "RecordPage.qml", "EditorPage.qml", "GamesPage.qml", "SettingsPage.qml", "StatsPage.qml"][window.page]
+            source: "../pages/" + ["HomePage.qml", "ClipsPage.qml", "RecordPage.qml", "EditorPage.qml", "GamesPage.qml", "SettingsPage.qml", "StatsPage.qml", "CrosshairPage.qml"][window.page]
         }
         Rectangle {
             visible: !window.immersive
