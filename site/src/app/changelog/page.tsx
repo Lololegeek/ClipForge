@@ -10,6 +10,23 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.7.0",
+    date: "1er janvier 2027",
+    summary: "Un viseur au milieu de l’écran, par-dessus tes jeux, à choisir ou à créer toi-même.",
+    changes: [
+      "Nouveau : une page Viseur, dans les deux interfaces. 24 modèles prêts à l’emploi, affichés au milieu du jeu. À activer avec « Afficher en jeu ».",
+      "Nouveau : un éditeur pour créer tes viseurs avec des croix, points, cercles, carrés, chevrons ou une image. Un viseur se partage en copiant son code.",
+      "Nouveau : un viseur différent selon le jeu, un raccourci pour l’afficher ou le cacher, et le masquage pendant le clic droit.",
+      "Le viseur est une simple fenêtre : rien n’est chargé ni lu dans le jeu. Il n’a pas encore été essayé dans de vrais jeux. En plein écran exclusif, Windows ne le montre pas : choisis « plein écran fenêtré ».",
+      "The Finals et Battlefield 6 interdisent ce type de logiciel : le viseur ne s’y affiche jamais. Dans Valorant, il reste éteint tant que tu n’en choisis pas un pour ce jeu. Ailleurs, vérifie les règles du jeu avant de l’activer.",
+      "Correction : un clip n’apparaît plus deux fois quand le chemin de son dossier est écrit avec une autre casse.",
+      "Correction : une vidéo dont le nom contient # ou % s’ouvre de nouveau dans le lecteur.",
+      "Correction : les exports HEVC portent la marque attendue par les iPhone et les Mac.",
+      "Correction : en « Taille d’origine », le filigrane garde des proportions normales sur une petite vidéo.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.7.0",
+  },
+  {
     version: "1.6.0",
     date: "29 décembre 2026",
     summary: "Des best-of tout prêts, un vrai ralenti sur tes kills, et tes clips sur ton téléphone.",
