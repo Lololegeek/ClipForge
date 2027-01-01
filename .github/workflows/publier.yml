@@ -1,0 +1,43 @@
+name: Publier la version
+
+# Bouton « Run workflow » de l'onglet Actions, utilisable depuis un téléphone. Publie la version écrite dans
+# CMakeLists.txt : pose le tag sur main, puis lance release.yml, qui teste tout avant de publier.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: publier
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag et lancement de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -nE 's/^project\(ClipForge VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt)
+          [ -n "$version" ] || { echo "::error::Version introuvable dans CMakeLists.txt."; exit 1; }
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::error::ClipForge $tag est déjà publiée : change le numéro de version d'abord."
+            exit 1
+          fi
+          # Le tag peut rester d'un essai raté : on le reprend s'il est sur ce commit, on ne le déplace jamais.
+          git fetch --quiet --tags origin
+          if existing=$(git rev-parse --quiet --verify "refs/tags/$tag^{commit}"); then
+            [ "$existing" = "$GITHUB_SHA" ] || { echo "::error::Le tag $tag existe déjà sur un autre commit."; exit 1; }
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          # Un tag posé avec GITHUB_TOKEN ne lance pas release.yml, mais un workflow_dispatch si.
+          gh workflow run release.yml --ref "$tag"
+          echo "ClipForge $tag : compilation, tests puis publication dans le workflow Release." >> "$GITHUB_STEP_SUMMARY"
