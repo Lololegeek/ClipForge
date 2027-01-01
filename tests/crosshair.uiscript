@@ -36,6 +36,14 @@
 100 eval crosshairs.save({ name: "Vide", layers: [] }) === "" && crosshairs.mine.length === 2
 100 eval crosshairs.remove(crosshairs.prefs.current) && crosshairs.prefs.current === "std-classique" && !crosshairs.remove("std-point")
 
+# Pictures: each file is a crosshair with its name, and a broken one stops nothing
+100 eval crosshairs.importImages(["file:///" + appController.config.clips + "/Mon logo.png", "C:/absent.png"]) === 1
+100 eval crosshairs.current.name === "Mon logo" && crosshairs.current.layers.length === 1 && crosshairs.current.layers[0].shape === "image" && crosshairs.current.layers[0].image.length > 100
+100 on crosshairPage (editing = crosshairs.find("std-point"), true)
+500 on crosshairEditor (draft.add("image", crosshairs.readImage(appController.config.clips + "/Mon logo.png")), draft.layer.size === 200 && draft.layer.outline === 0)
+700 shot viseur-png
+100 on crosshairPage (editing = null, crosshairs.mine.filter(d => d.layers.some(l => l.shape === "image")).length === 2)
+
 # The other interface
 100 eval (window.width = 980, window.height = 700, true)
 800 shot viseur-petit

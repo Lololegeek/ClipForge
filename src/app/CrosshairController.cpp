@@ -6,10 +6,14 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include <QClipboard>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QGuiApplication>
+#include <QUrl>
 #include <utility>
 namespace cf {
 namespace {
+const QString kPictures = QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp *.gif)");
+const QString kFull = QStringLiteral("%1 viseurs au maximum : supprimes-en un d'abord.");
 QVariantMap map(const CrosshairDesign &d) {
     auto m = d.json().toVariantMap();
     m["builtin"] = isCrosshairPreset(d.id);
@@ -134,9 +138,7 @@ QString CrosshairController::save(const QVariantMap &values) {
     }
     const auto id = store_.put(d);
     if (id.isEmpty()) {
-        emit noticed(
-            QString("%1 viseurs au maximum : supprimes-en un d'abord.").arg(CrosshairStore::kMaxDesigns),
-            true);
+        emit noticed(kFull.arg(CrosshairStore::kMaxDesigns), true);
         return {};
     }
     emit designsChanged();
@@ -173,16 +175,47 @@ QVariantMap CrosshairController::readCode(const QString &text) const {
 QString CrosshairController::clipboard() const {
     return QGuiApplication::clipboard()->text();
 }
-QString CrosshairController::chooseImage() {
-    const auto file = QFileDialog::getOpenFileName(nullptr, "Choisir une image", {},
-                                                   "Images (*.png *.jpg *.jpeg *.bmp *.gif)");
-    if (file.isEmpty())
-        return {};
+QVariantMap CrosshairController::chooseImage() {
+    const auto file = QFileDialog::getOpenFileName(nullptr, "Choisir une image", {}, kPictures);
+    return file.isEmpty() ? QVariantMap() : readImage(file);
+}
+QVariantMap CrosshairController::readImage(const QString &file) {
+    const QUrl url(file);
     QString error;
-    const auto png = importCrosshairImage(file, &error);
-    if (png.isEmpty())
-        emit noticed(error, true);
-    return QString::fromLatin1(png.toBase64());
+    const auto picture = importCrosshairImage(url.isLocalFile() ? url.toLocalFile() : file, &error);
+    if (!picture.png.isEmpty())
+        return {{"image", QString::fromLatin1(picture.png.toBase64())}, {"size", picture.size}};
+    emit noticed(error, true);
+    return {};
+}
+int CrosshairController::importImages(const QStringList &files) {
+    int added = 0;
+    QString last;
+    for (const auto &file : files) {
+        auto layer = readImage(file);
+        if (layer.isEmpty())
+            continue;
+        layer["shape"] = "image";
+        const QUrl url(file);
+        const auto name = QFileInfo(url.isLocalFile() ? url.toLocalFile() : file).completeBaseName();
+        const auto id = store_.put(design({{"name", name}, {"layers", QVariantList{layer}}}));
+        if (id.isEmpty()) {
+            emit noticed(kFull.arg(CrosshairStore::kMaxDesigns), true);
+            break;
+        }
+        last = id;
+        ++added;
+    }
+    if (!added)
+        return 0;
+    store_.prefs.current = last;
+    emit designsChanged();
+    if (keep())
+        emit noticed(added > 1 ? QString("%1 viseurs ajoutés.").arg(added) : "Viseur ajouté.", false);
+    return added;
+}
+int CrosshairController::chooseImages() {
+    return importImages(QFileDialog::getOpenFileNames(nullptr, "Importer des viseurs", {}, kPictures));
 }
 void CrosshairController::tryOut() {
     if (active_)

@@ -1,24 +1,35 @@
 #include "CrosshairImage.h"
+#include "CrosshairMargins.h"
 #include <QBuffer>
+#include <QFileInfo>
 #include <QImageReader>
+#include <algorithm>
 namespace cf {
-QByteArray importCrosshairImage(const QString &file, QString *error) {
+CrosshairPicture importCrosshairImage(const QString &file, QString *error) {
+    const auto refuse = [&](const char *why) {
+        if (error)
+            *error = QFileInfo(file).fileName() + " : " + why;
+        return CrosshairPicture{};
+    };
     QImageReader reader(file);
     reader.setAutoTransform(true);
-    QImage picture = reader.read();
-    if (picture.isNull()) {
-        if (error)
-            *error = "Image illisible : essaie un fichier PNG ou JPG.";
-        return {};
-    }
-    if (picture.width() > kCrosshairImageSide || picture.height() > kCrosshairImageSide)
+    reader.setDecideFormatFromContent(true); // pictures from the web often have the wrong extension
+    const QImage whole = reader.read();
+    if (whole.isNull())
+        return refuse("image illisible, essaie un PNG.");
+    QImage picture = withoutEmptyMargins(whole);
+    if (picture.isNull())
+        return refuse("image entièrement transparente.");
+    const int longest = std::max(picture.width(), picture.height());
+    CrosshairPicture out;
+    out.size = std::max(1, picture.width() * std::min(longest, kCrosshairLargest) / longest);
+    if (longest > kCrosshairImageSide)
         picture = picture.scaled(kCrosshairImageSide, kCrosshairImageSide, Qt::KeepAspectRatio,
                                  Qt::SmoothTransformation);
-    QByteArray png;
-    QBuffer out(&png);
-    out.open(QIODevice::WriteOnly);
-    picture.convertToFormat(QImage::Format_ARGB32).save(&out, "PNG");
-    return png;
+    QBuffer bytes(&out.png);
+    bytes.open(QIODevice::WriteOnly);
+    picture.convertToFormat(QImage::Format_ARGB32).save(&bytes, "PNG");
+    return out;
 }
 QByteArray checkedCrosshairImage(const QByteArray &png) {
     if (png.isEmpty() || png.size() > 200 * 1024)

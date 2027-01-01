@@ -51,7 +51,7 @@ CrosshairLayer CrosshairLayer::fromJson(const QJsonObject &o) {
     l.color = colour(o, "color", l.color);
     l.outlineColor = colour(o, "outlineColor", l.outlineColor);
     l.opacity = std::clamp(o["opacity"].toDouble(1), 0.05, 1.0);
-    l.size = whole(o, "size", l.size, 1, 200);
+    l.size = whole(o, "size", l.size, 1, kCrosshairLargest);
     l.thickness = whole(o, "thickness", l.thickness, 1, 40);
     l.gap = whole(o, "gap", l.gap, 0, 100);
     l.rotation = whole(o, "rotation", l.rotation, 0, 359);

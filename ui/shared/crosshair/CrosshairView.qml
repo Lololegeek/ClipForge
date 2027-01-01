@@ -27,4 +27,18 @@ FocusScope {
             onClosed: page.editing = null
         }
     }
+    // In the gallery each picture is a new crosshair; in the editor, a shape of the one being changed.
+    PictureDrop {
+        anchors.fill: parent
+        z: 10
+        onPictures: files => {
+            if (!page.editing)
+                return crosshairs.importImages(files);
+            for (const file of files) {
+                const picture = crosshairs.readImage(file);
+                if (picture.image)
+                    editor.item.draft.add("image", picture);
+            }
+        }
+    }
 }

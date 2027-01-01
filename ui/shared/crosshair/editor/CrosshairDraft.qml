@@ -41,10 +41,10 @@ QtObject {
     function setLayers(layers, about) {
         change(Object.assign({}, design, { layers: layers }), about || "");
     }
-    function add(shape, image) {
+    function add(shape, picture) {
         if (design.layers.length >= Shapes.MAX_LAYERS)
             return;
-        setLayers(design.layers.concat([Shapes.create(shape, layer ? layer.color : "", image)]));
+        setLayers(design.layers.concat([Shapes.create(shape, layer ? layer.color : "", picture)]));
         selected = design.layers.length - 1;
     }
     function duplicate(index) {
