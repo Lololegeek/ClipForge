@@ -34,13 +34,12 @@ function shapeOf(id) {
 function full(layer) {
     return Object.assign({}, DEFAULTS, layer);
 }
-function create(id, color, image) {
+// picture: {image, size}, for an image only.
+function create(id, color, picture) {
     const layer = Object.assign({}, DEFAULTS, shapeOf(id).start, { shape: id });
     if (color)
         layer.color = color;
-    if (image)
-        layer.image = image;
-    return layer;
+    return Object.assign(layer, picture);
 }
 function open(design) {
     return { id: design.builtin ? "" : design.id || "", name: design.builtin ? design.name + " perso" : design.name, layers: design.layers.map(full) };

@@ -37,7 +37,8 @@ void draw(QPainter &p, const Ready &r) {
     const auto &l = *r.layer;
     p.setTransform(placed(l, r.shape.centre), true);
     if (!r.picture.isNull()) {
-        p.setRenderHint(QPainter::SmoothPixmapTransform, r.picture.width() != l.size || l.rotation % 90);
+        // Twice or three times as big, the pixels stay square; any other size is smoothed.
+        p.setRenderHint(QPainter::SmoothPixmapTransform, l.size % r.picture.width() || l.rotation % 90);
         p.drawImage(r.box, r.picture);
         return;
     }

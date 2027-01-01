@@ -78,6 +78,7 @@ Item {
                     Layout.fillWidth: true
                     onCreated: gallery.create()
                     onPasted: paste.open()
+                    onImported: crosshairs.chooseImages()
                 }
                 CrosshairGrid {
                     visible: crosshairs.mine.length > 0

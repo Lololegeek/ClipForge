@@ -53,9 +53,9 @@ Section {
                 onTriggered: {
                     if (modelData.id !== "image")
                         return list.draft.add(modelData.id);
-                    const image = crosshairs.chooseImage();
-                    if (image)
-                        list.draft.add("image", image);
+                    const picture = crosshairs.chooseImage();
+                    if (picture.image)
+                        list.draft.add("image", picture);
                 }
             }
         }

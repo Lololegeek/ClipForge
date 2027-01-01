@@ -7,6 +7,7 @@ ColumnLayout {
     id: header
     signal created
     signal pasted
+    signal imported
     spacing: 6
     Text {
         text: "Viseur"
@@ -23,7 +24,8 @@ ColumnLayout {
         font.family: Theme.font
         font.pixelSize: 14
     }
-    RowLayout {
+    Flow {
+        Layout.fillWidth: true
         Layout.topMargin: 10
         spacing: 8
         PushButton {
@@ -31,6 +33,12 @@ ColumnLayout {
             iconName: "plus"
             text: "Créer un viseur"
             onClicked: header.created()
+        }
+        PushButton {
+            iconName: "folder"
+            text: "Importer un PNG"
+            tip: "Ou dépose tes images sur la page"
+            onClicked: header.imported()
         }
         PushButton {
             iconName: "copy"

@@ -70,6 +70,7 @@ add_library(clipforge_crosshair STATIC
  src/crosshair/design/CrosshairShapes.cpp src/crosshair/design/CrosshairShapes.h
  src/crosshair/design/CrosshairPainter.cpp src/crosshair/design/CrosshairPainter.h
  src/crosshair/design/CrosshairImage.cpp src/crosshair/design/CrosshairImage.h
+ src/crosshair/design/CrosshairMargins.cpp src/crosshair/design/CrosshairMargins.h
  src/crosshair/design/CrosshairCode.cpp src/crosshair/design/CrosshairCode.h
  src/crosshair/design/CrosshairPresets.cpp src/crosshair/design/CrosshairPresets.h
  src/crosshair/CrosshairPrefs.cpp src/crosshair/CrosshairPrefs.h

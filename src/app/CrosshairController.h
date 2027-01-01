@@ -38,8 +38,12 @@ class CrosshairController : public QObject {
     // The crosshair of a code, without keeping it. Empty when the text is not one.
     Q_INVOKABLE QVariantMap readCode(const QString &text) const;
     Q_INVOKABLE QString clipboard() const;
-    Q_INVOKABLE QString
-    chooseImage(); // asks for a picture; the value of a layer's `image`, empty if cancelled
+    // Asks for a picture: {image, size} for a layer, empty if cancelled.
+    Q_INVOKABLE QVariantMap chooseImage();
+    Q_INVOKABLE QVariantMap readImage(const QString &file); // same, for a file or its url
+    // Makes a crosshair of each picture and uses the last one. Gives how many were added.
+    Q_INVOKABLE int importImages(const QStringList &files);
+    Q_INVOKABLE int chooseImages(); // importImages, after asking for the files
     Q_INVOKABLE void tryOut();
   signals:
     void changed();

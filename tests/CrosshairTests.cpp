@@ -194,9 +194,50 @@ class CrosshairTests : public QObject {
         f.close();
         QString error;
         const auto small = importCrosshairImage(f.fileName(), &error);
-        QCOMPARE(QImage::fromData(small).size(), QSize(128, 64));
-        QVERIFY(importCrosshairImage(dir.filePath("absent.png"), &error).isEmpty());
-        QVERIFY(!error.isEmpty());
+        QCOMPARE(QImage::fromData(small.png).size(), QSize(128, 64));
+        QCOMPARE(small.size, 200);
+        QVERIFY(importCrosshairImage(dir.filePath("absent.png"), &error).png.isEmpty());
+        QVERIFY(error.startsWith("absent.png"));
+    }
+    void transparentPicture() {
+        // A whole screen with a small crosshair in the middle, half transparent, longer below than above.
+        QTemporaryDir dir;
+        const QString file = dir.filePath("ecran.png");
+        QImage screen(1920, 1080, QImage::Format_ARGB32);
+        screen.fill(Qt::transparent);
+        const QColor ink(255, 0, 0, 128);
+        for (int y = 540 - 4; y < 540 + 10; ++y)
+            for (int x : {959, 960})
+                screen.setPixelColor(x, y, ink);
+        QVERIFY(screen.save(file));
+        QString error;
+        const auto read = importCrosshairImage(file, &error);
+        QCOMPARE(QImage::fromData(read.png).size(), QSize(2, 20)); // as much above as below
+        QCOMPARE(read.size, 2);
+        L l;
+        l.shape = L::Image, l.size = read.size, l.image = read.png;
+        auto p = paintCrosshair(one(l));
+        QCOMPARE(drawn(p), 2 * 14);
+        QCOMPARE(at(p, 0, 0).alpha(), 128);
+        QCOMPARE(at(p, 0, 0).red(), 255);
+        QCOMPARE(at(p, -1, -4).alpha(), 128);
+        QCOMPARE(at(p, 0, -5).alpha(), 0);
+        QCOMPARE(at(p, 0, 9).alpha(), 128);
+        QCOMPARE(at(p, 0, 10).alpha(), 0);
+        l.size *= 3; // enlarged without blur
+        p = paintCrosshair(one(l));
+        QCOMPARE(drawn(p), 9 * 2 * 14);
+        const auto back = crosshairFromCode(crosshairCode(one(l)));
+        QVERIFY(back && back->layers.first().image == l.image);
+        screen.fill(Qt::transparent);
+        QVERIFY(screen.save(file));
+        QVERIFY(importCrosshairImage(file, &error).png.isEmpty());
+        QVERIFY(error.contains("transparente"));
+        // No transparency: kept whole, whatever its name says.
+        QImage photo(20, 10, QImage::Format_RGB32);
+        photo.fill(Qt::green);
+        QVERIFY(photo.save(file, "BMP"));
+        QCOMPARE(importCrosshairImage(file, &error).size, 20);
     }
     void presets() {
         QSet<QString> ids, names;

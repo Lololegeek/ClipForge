@@ -6,6 +6,7 @@ $app=(Resolve-Path dist/ClipForge).Path
 $data=Join-Path $PWD 'artifacts/crosshair'
 if(Test-Path $data){Remove-Item $data -Recurse -Force}
 New-Item -ItemType Directory -Force "$data/clips" | Out-Null
+Copy-Item assets/branding/clipforge-logo-rond.png "$data/clips/Mon logo.png"
 $settings=@{clips="$data/clips".Replace('\','/');temporary="$data/temp".Replace('\','/');audio='disabled';microphone='disabled';onboarded=$true;newUi=$true;newUiIntro=$true
  alwaysReplay=$false;autoCapture=$false;autoUpdate=$false;discordPresence=$false;startMinimized=$false}
 [IO.File]::WriteAllText("$data/settings.json",($settings|ConvertTo-Json))
