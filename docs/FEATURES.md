@@ -1,4 +1,4 @@
-# Périmètre de la 1.7
+# Périmètre de la 1.8
 
 | Domaine | Ce qui fonctionne | Limites / reste à faire |
 |---|---|---|
