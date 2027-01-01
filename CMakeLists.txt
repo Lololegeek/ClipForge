@@ -35,7 +35,7 @@ add_library(clipforge_core STATIC
  src/hotkeys/GlobalHotkeys.cpp src/hotkeys/GlobalHotkeys.h
  src/library/BestOf.cpp src/library/BestOf.h src/library/KillStats.cpp src/library/KillStats.h
  src/share/QrCode.cpp src/share/QrCode.h src/share/LanAddress.cpp src/share/LanAddress.h src/share/PhonePage.cpp src/share/PhonePage.h src/share/PhoneShare.cpp src/share/PhoneShare.h
- src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
+ src/library/ClipPath.cpp src/library/ClipPath.h src/library/ClipModel.cpp src/library/ClipModel.h src/library/ClipBrowser.cpp src/library/Sessions.cpp src/library/Sessions.h src/library/ClipPreviews.cpp src/library/ClipPreviews.h
  src/export/MediaJobs.cpp src/export/MediaJobs.h src/export/SlideshowExport.cpp src/export/SlideshowExport.h
  src/export/ExportOptions.h src/export/ExportArguments.cpp src/export/ExportArguments.h src/export/ClipInput.cpp src/export/ClipInput.h
  src/export/CaptionTrack.cpp src/export/CaptionTrack.h
@@ -131,6 +131,9 @@ add_test(NAME kill_tests COMMAND kill_tests)
 qt_add_executable(share_tests tests/ShareTests.cpp tests/SyntheticMedia.h)
 target_link_libraries(share_tests PRIVATE clipforge_core Qt6::Test)
 add_test(NAME share_tests COMMAND share_tests)
+qt_add_executable(export_tests tests/ExportTests.cpp tests/SyntheticMedia.h)
+target_link_libraries(export_tests PRIVATE clipforge_core Qt6::Test)
+add_test(NAME export_tests COMMAND export_tests)
 qt_add_executable(speech_tests tests/SpeechTests.cpp)
 target_link_libraries(speech_tests PRIVATE clipforge_core Qt6::Test)
 add_test(NAME speech_tests COMMAND speech_tests)

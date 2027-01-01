@@ -145,7 +145,7 @@ QStringList exportArguments(const EditProject &p, const QString &dest, const Exp
     }
     if (watermark) {
         // The badge is drawn for a 1080p frame (1920 for 9:16); scale it with the output height.
-        const double factor = budget.height > 0 ? std::clamp(budget.height / (o.vertical ? 1920.0 : 1080.0), 0.25, 3.0) : 1.0;
+        const double factor = std::clamp(exportSize(p, o).height() / (o.vertical ? 1920.0 : 1080.0), 0.25, 3.0);
         const QString x = (o.watermarkCorner % 2 == 0) ? "W*0.02" : "W-w-W*0.02";
         const QString y = (o.watermarkCorner < 2) ? "H*0.03" : "H-h-H*0.03";
         filters << QString("[%1:v]format=rgba,scale=trunc(iw*%2/2)*2:-2[wm]").arg(watermark).arg(factor, 0, 'f', 4) << picture + "[b]";
@@ -171,7 +171,8 @@ QStringList exportArguments(const EditProject &p, const QString &dest, const Exp
             a << "-crf" << QString::number(o.crf);
         a << "-pix_fmt" << "yuv420p" << "-threads" << "4" << "-movflags" << "+faststart";
         if (o.codec == "hevc")
-            a << "-x265-params" << "pools=4:frame-threads=2";
+            // hvc1: iPhones and Macs refuse HEVC under FFmpeg's default name, hev1.
+            a << "-tag:v" << "hvc1" << "-x265-params" << "pools=4:frame-threads=2";
     }
     a << "-progress" << "pipe:1" << dest;
     return a;

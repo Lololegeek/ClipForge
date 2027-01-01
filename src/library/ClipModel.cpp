@@ -1,4 +1,5 @@
 #include "ClipModel.h"
+#include "ClipPath.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -157,19 +158,26 @@ QHash<QString, qint64> ClipModel::knownFiles() const {
     QSqlQuery q(db_);
     if (q.exec("SELECT path,size FROM clips WHERE thumbnail IS NOT NULL AND thumbnail<>''"))
         while (q.next())
-            known.insert(q.value(0).toString(), q.value(1).toLongLong());
+            known.insert(clipPathKey(q.value(0).toString()), q.value(1).toLongLong());
     return known;
 }
+int ClipModel::idOf(const QString &path) const {
+    QSqlQuery q(db_);
+    q.prepare("SELECT id FROM clips WHERE path=?");
+    q.addBindValue(path);
+    if (q.exec() && q.next())
+        return q.value(0).toInt();
+    const QString wanted = clipPathKey(path);
+    if (q.exec("SELECT id,path FROM clips"))
+        while (q.next())
+            if (clipPathKey(q.value(1).toString()) == wanted)
+                return q.value(0).toInt();
+    return -1;
+}
 QVariantMap ClipModel::byPath(const QString &path) const {
-    // Compared here, not in SQL: NOCASE only knows ASCII, and a user folder may well be called "Loïc".
-    const QString wanted = QDir::fromNativeSeparators(path);
     QVariantMap m;
     QSqlQuery q(db_);
-    int id = -1;
-    if (q.exec("SELECT id,path FROM clips"))
-        while (id < 0 && q.next())
-            if (QDir::fromNativeSeparators(q.value(1).toString()).compare(wanted, Qt::CaseInsensitive) == 0)
-                id = q.value(0).toInt();
+    const int id = idOf(path);
     q.prepare("SELECT * FROM clips WHERE id=?");
     q.addBindValue(id);
     if (id < 0 || !q.exec() || !q.next())
@@ -202,8 +210,8 @@ QVariantList ClipModel::gameList() const {
 }
 QString ClipModel::gameOf(QString path) const {
     QSqlQuery q(db_);
-    q.prepare("SELECT game FROM clips WHERE path=:p");
-    q.bindValue(":p", path);
+    q.prepare("SELECT game FROM clips WHERE id=?");
+    q.addBindValue(idOf(path));
     return q.exec() && q.next() ? q.value(0).toString() : QString();
 }
 void ClipModel::reload() {
@@ -273,8 +281,14 @@ QVariantList ClipModel::playlist() const {
 QVariantMap ClipModel::get(int i) const {
     return i >= 0 && i < rows_.size() ? rows_[i] : QVariantMap{};
 }
-void ClipModel::upsert(const QVariantMap &m) {
+void ClipModel::upsert(const QVariantMap &clip) {
+    QVariantMap m = clip;
     QSqlQuery q(db_);
+    // The same file under another spelling updates its clip instead of adding a second one.
+    q.prepare("SELECT path FROM clips WHERE id=?");
+    q.addBindValue(idOf(m["path"].toString()));
+    if (q.exec() && q.next())
+        m["path"] = q.value(0);
     q.prepare("INSERT INTO clips(path,name,duration,size,created,game,markers,kills) "
               "VALUES(:path,:name,:duration,:size,:created,COALESCE(:game,''),:markers,:kills) "
               "ON CONFLICT(path) DO UPDATE SET "
@@ -302,15 +316,13 @@ void ClipModel::upsert(const QVariantMap &m) {
 }
 void ClipModel::setThumbnail(QString p, QString t) {
     QSqlQuery q(db_);
-    q.prepare("UPDATE clips SET thumbnail=? WHERE path=?");
+    const int id = idOf(p);
+    q.prepare("UPDATE clips SET thumbnail=? WHERE id=?");
     q.addBindValue(t);
-    q.addBindValue(p);
+    q.addBindValue(id);
     if (!q.exec())
         return;
-    for (int i = 0; i < rows_.size(); ++i)
-        if (rows_[i]["path"] == p)
-            patch(i, {{"thumbnail", t}}, {Thumbnail});
-    emit edited();
+    patch(rowOf(id), {{"thumbnail", t}}, {Thumbnail});
 }
 bool ClipModel::favorite(int id, bool v) {
     QSqlQuery q(db_);
@@ -458,18 +470,14 @@ int ClipModel::cleanup(qint64 maxBytes, int maxDays) {
 bool ClipModel::moveFile(QString from, QString to, qint64 size) {
     // Same clip in a new file (a .cfclip replacing its MP4): id, favourite, tags, markers and thumbnail stay.
     QSqlQuery q(db_);
-    q.prepare("UPDATE clips SET path=?,size=? WHERE path=?");
+    const int id = idOf(from);
+    q.prepare("UPDATE clips SET path=?,size=? WHERE id=?");
     q.addBindValue(to);
     q.addBindValue(size);
-    q.addBindValue(from);
+    q.addBindValue(id);
     if (!q.exec() || q.numRowsAffected() != 1)
         return false;
-    for (int i = 0; i < rows_.size(); ++i)
-        if (rows_[i]["path"] == from) {
-            patch(i, {{"path", to}, {"size", size}, {"missing", false}}, {Path, Url, Size, Missing});
-            break;
-        }
-    emit edited();
+    patch(rowOf(id), {{"path", to}, {"size", size}, {"missing", false}}, {Path, Url, Size, Missing});
     return true;
 }
 } // namespace cf

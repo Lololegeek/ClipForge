@@ -6,6 +6,7 @@
 #include "hotkeys/GlobalHotkeys.h"
 #include "integrations/DiscordIpc.h"
 #include "library/ClipModel.h"
+#include "library/ClipPath.h"
 #include "library/ClipPreviews.h"
 #include "library/Sessions.h"
 #include "archive/ClipArchive.h"
@@ -100,6 +101,35 @@ class CoreTests : public QObject {
         QCOMPARE(row["game"].toString(), QString("Valorant"));
         QVERIFY(row.contains("id"));
         QVERIFY(model.byPath(d.filePath("other.cfclip")).isEmpty());
+    }
+    void clipPathsIgnoreCaseAndAccents() {
+        QVERIFY(cf::sameClipPath("C:/Users/Loévan/Clips/Été.mp4", "c:\\USERS\\LOÉVAN\\clips\\ÉTÉ.MP4"));
+        QVERIFY(!cf::sameClipPath("C:/Clips/été.mp4", "C:/Clips/ete.mp4")); // two files for Windows
+        QVERIFY(!cf::sameClipPath("C:/Clips/straße.mp4", "C:/Clips/strasse.mp4"));
+    }
+    void accentedFolderNeverDoublesAClip() {
+        // The clips folder typed or picked with another case: the scan finds the same files under another spelling.
+        QTemporaryDir d(QDir::tempPath() + "/Vidéos à Zoé XXXXXX");
+        QVERIFY(d.isValid());
+        const QString clip = d.filePath("Défaite épique.mp4"), other = QDir::toNativeSeparators(clip).toUpper();
+        QVERIFY(clip != other);
+        cf::ClipModel model(d.filePath("library.sqlite"));
+        QVariantMap row{{"path", clip}, {"name", "Défaite épique"}, {"duration", 12.0}, {"size", 5}, {"created", "2026-12-20"}, {"game", "Élite"}};
+        model.upsert(row);
+        QCOMPARE(model.gameOf(other), QString("Élite"));
+        model.setThumbnail(other, "C:/image.jpg");
+        QCOMPARE(model.byPath(clip)["thumbnail"].toString(), QString("C:/image.jpg"));
+        QCOMPARE(model.knownFiles().value(cf::clipPathKey(other), -1), qint64(5));
+        row["path"] = other;
+        row["size"] = 7;
+        model.upsert(row);
+        QCOMPARE(model.count(), 1);
+        QCOMPARE(model.get(0)["path"].toString(), clip); // the first spelling stays
+        QCOMPARE(model.get(0)["size"].toInt(), 7);
+        const QString packed = d.filePath("Défaite épique.cfclip");
+        QVERIFY(model.moveFile(other, packed, 3));
+        QCOMPARE(model.get(0)["path"].toString(), packed);
+        QCOMPARE(model.count(), 1);
     }
     void cfclipAssociation() {
         // A test key under HKEY_CURRENT_USER, never the real Software\\Classes.

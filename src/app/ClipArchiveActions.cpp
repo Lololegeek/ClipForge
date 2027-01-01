@@ -2,6 +2,7 @@
 // MP4, and opened or exported from Windows Explorer.
 #include "Controller.h"
 #include "archive/ClipArchive.h"
+#include "library/ClipPath.h"
 #include <QLocale>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -66,10 +67,10 @@ void Controller::clipPacked(const QString &source, const QString &archive, qint6
         lastClip_ = archive;
     if (notifyClip_ == source)
         notifyClip_ = archive;
-    if (selected_.value("path").toString() == source) {
+    if (sameClipPath(selected_.value("path").toString(), source)) {
         // The editor has this clip open: switch it to the new file so the MP4 can be deleted.
         selected_["path"] = archive;
-        if (project_.source == source)
+        if (sameClipPath(project_.source, source))
             project_.source = archive;
         emit selectionChanged();
     }
@@ -180,7 +181,7 @@ void Controller::handleLaunch(const LaunchRequest &request) {
 
 void Controller::openWhenImported(const QVariantMap &data) {
     const QString path = QFileInfo(data.value("path").toString()).absoluteFilePath();
-    if (pendingOpen_.isEmpty() || path.compare(pendingOpen_, Qt::CaseInsensitive) != 0)
+    if (pendingOpen_.isEmpty() || !sameClipPath(path, pendingOpen_))
         return;
     pendingOpen_.clear();
     const auto row = library_.byPath(path);

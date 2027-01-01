@@ -6,6 +6,7 @@ import "components"
 import "next/intro"
 import "next/shell"
 import "shared"
+import "shared/files.js" as Files
 
 ApplicationWindow {
     id: window
@@ -44,7 +45,7 @@ ApplicationWindow {
     property var pageNames: ["Accueil", "Mes clips", "Capture", "Éditeur", "Jeux", "Paramètres", "Stats", "Viseur"]
     readonly property var pageOrder: [0, 1, 2, 3, 6, 4, 7, 5] // order of the classic sidebar
     function fileUrl(p) {
-        return p ? "file:///" + p.replace(/\\/g, "/") : "";
+        return Files.toUrl(p);
     }
     // Maximized or full screen, the top of the window is outside the screen.
     header: Item {

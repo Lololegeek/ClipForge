@@ -4,7 +4,8 @@ $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $app=(Resolve-Path dist/ClipForge).Path
 $data=Join-Path $PWD ('artifacts/interface-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
-$clips="$data/clips"
+# An accent, an apostrophe and a "#", as in a real user folder. Written with codes: this file stays ASCII.
+$clips="$data/Clips d'$([char]0xE9)t$([char]0xE9) #1"
 New-Item -ItemType Directory -Force $clips | Out-Null
 # 4 s of 320x240 grey and silence: the bundled FFmpeg has no test source of its own.
 $video="$data/source.yuv";$sound="$data/source.pcm"
@@ -32,7 +33,7 @@ $expected=@(Select-String -Path $script -Pattern '^\d+ eval ').Count
 try{
  $p=Start-Process "$app/ClipForge.exe" -ArgumentList '--offscreen-window','--data-dir',('"'+$data+'"'),'--ui-script',('"'+$script+'"') -PassThru
  $null=$p.Handle
- if(!$p.WaitForExit(120000)){ $p.Kill();throw 'Interface test timed out.' }
+ if(!$p.WaitForExit(240000)){ $p.Kill();throw 'Interface test timed out.' }
 }finally{
  if($autostart){Set-ItemProperty $run -Name ClipForge -Value $autostart}
 }
@@ -41,6 +42,26 @@ $failed=@($results | Where-Object { $_ -notmatch '=> true$' })
 $failed | ForEach-Object { Write-Host "FAIL $_" }
 Write-Host "Interface: $($results.Count-$failed.Count) of $expected checks passed."
 if($failed.Count -or $results.Count -ne $expected){ Get-Content "$data/clipforge.log" -Encoding utf8 -Tail 60;throw 'Interface tests failed.' }
+# The other formats, from the same clip. FFmpeg cannot read an animated WebP: its header is checked instead.
+function Probe($path,$entries){ (& "$app/tools/ffprobe.exe" -v error -select_streams v:0 -show_entries "stream=$entries" -of csv=p=0 $path) -join '' }
+foreach($file in @{'Alpha 2 Anim.gif'='gif,320,240';'Alpha 2 HEVC.mp4'='hevc,320,240';'Alpha 2 Cadre.mp4'='h264,160,120';'Alpha 2 Badge.mp4'='h264,320,240'}.GetEnumerator()){
+ $path="$clips/Exports/$($file.Key)"
+ if(!(Test-Path $path)){throw "Missing export: $($file.Key)"}
+ $found=Probe $path 'codec_name,width,height'
+ Write-Host "$($file.Key): $found"
+ if($found -ne $file.Value){throw "$($file.Key) is $found instead of $($file.Value)"}
+}
+$webp=[IO.File]::ReadAllBytes("$clips/Exports/Alpha 2 Anim.webp")
+$ascii=[Text.Encoding]::ASCII.GetString($webp)
+if($ascii.Substring(0,4) -ne 'RIFF' -or $ascii.Substring(8,4) -ne 'WEBP' -or $ascii.IndexOf('ANMF') -lt 0){throw 'Alpha 2 Anim.webp is not an animated WebP'}
+# The watermark is the light thing on the dark picture, bottom right.
+$pixels="$data/badge.gray"
+& "$app/tools/ffmpeg.exe" -v error -nostdin -y -i "$clips/Exports/Alpha 2 Badge.mp4" -frames:v 1 -f rawvideo -pix_fmt gray $pixels
+$gray=[IO.File]::ReadAllBytes($pixels)
+$light=@(0,0)
+for($y=0;$y -lt 240;$y++){for($x=0;$x -lt 320;$x++){if($gray[$y*320+$x] -gt 150){$light[[int]($x -ge 160 -and $y -ge 120)]++}}}
+Write-Host "Watermark: $($light[1]) light pixels in its corner, $($light[0]) elsewhere"
+if($light[1] -lt 20 -or $light[0]*4 -gt $light[1]){throw 'The watermark is not in its corner'}
 # Passages 0-1 s and 2-3 s at double speed, then the whole clip after the undo.
 foreach($file in @{'Alpha 2 Test.mp4'=1.5;'Alpha 2 Test (2).mp4'=4;'Beta.mp4'=4}.GetEnumerator()){
  $path="$clips/Exports/$($file.Key)"
