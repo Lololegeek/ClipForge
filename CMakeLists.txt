@@ -63,10 +63,34 @@ add_library(clipforge_core STATIC
  src/integrations/DiscordIpc.cpp src/integrations/DiscordIpc.h src/integrations/DiscordPresence.cpp src/integrations/DiscordPresence.h)
 target_include_directories(clipforge_core PUBLIC src)
 target_link_libraries(clipforge_core PUBLIC clipforge_archive Qt6::Core Qt6::Gui Qt6::Sql Qt6::Multimedia Qt6::Network obs user32 shell32 advapi32 psapi ole32 oleaut32 runtimeobject version iphlpapi ws2_32)
+# The crosshair over the games: its drawing, its settings, its window. Knows nothing of the capture.
+add_library(clipforge_crosshair STATIC
+ src/crosshair/design/CrosshairLayer.cpp src/crosshair/design/CrosshairLayer.h
+ src/crosshair/design/CrosshairDesign.cpp src/crosshair/design/CrosshairDesign.h
+ src/crosshair/design/CrosshairShapes.cpp src/crosshair/design/CrosshairShapes.h
+ src/crosshair/design/CrosshairPainter.cpp src/crosshair/design/CrosshairPainter.h
+ src/crosshair/design/CrosshairImage.cpp src/crosshair/design/CrosshairImage.h
+ src/crosshair/design/CrosshairCode.cpp src/crosshair/design/CrosshairCode.h
+ src/crosshair/design/CrosshairPresets.cpp src/crosshair/design/CrosshairPresets.h
+ src/crosshair/CrosshairPrefs.cpp src/crosshair/CrosshairPrefs.h
+ src/crosshair/CrosshairCaution.cpp src/crosshair/CrosshairCaution.h
+ src/crosshair/CrosshairChoice.cpp src/crosshair/CrosshairChoice.h
+ src/crosshair/CrosshairStore.cpp src/crosshair/CrosshairStore.h
+ src/crosshair/overlay/CrosshairWindow.cpp src/crosshair/overlay/CrosshairWindow.h
+ src/crosshair/overlay/CrosshairOverlay.cpp src/crosshair/overlay/CrosshairOverlay.h
+ src/crosshair/overlay/FrontGame.cpp src/crosshair/overlay/FrontGame.h
+ src/crosshair/overlay/AimButton.cpp src/crosshair/overlay/AimButton.h
+ src/hotkeys/ToggleHotkey.cpp src/hotkeys/ToggleHotkey.h)
+target_link_libraries(clipforge_crosshair PUBLIC clipforge_core gdi32)
 qt_add_executable(ClipForge WIN32 src/app/main.cpp src/app/Controller.cpp src/app/Controller.h
  src/app/Updater.cpp src/app/Updater.h src/app/Overlay.cpp src/app/Overlay.h src/app/CaptureActions.cpp src/app/LibraryActions.cpp src/app/EditActions.cpp src/app/ShareActions.cpp src/app/NextUiActions.cpp src/app/GameProfiles.cpp src/app/Diagnostics.cpp src/app/Presence.cpp src/app/KillActions.cpp src/app/ClipArchiveActions.cpp
  src/app/MontageActions.cpp src/app/BestOfActions.cpp src/app/PhoneActions.cpp src/app/SpeechActions.cpp src/app/CaptionItem.cpp src/app/CaptionItem.h
  src/app/UiScript.cpp src/app/UiScript.h src/app/WindowFrame.cpp src/app/WindowFrame.h)
+target_sources(ClipForge PRIVATE
+ src/app/CrosshairController.cpp src/app/CrosshairController.h src/app/CrosshairItem.cpp src/app/CrosshairItem.h
+ src/app/CrosshairGames.cpp src/app/CrosshairGames.h)
+target_link_libraries(ClipForge PRIVATE clipforge_crosshair)
+qt_add_resources(ClipForge crosshair_ui PREFIX "/" FILES ui/pages/CrosshairPage.qml assets/icons/crosshair.svg)
 # Discord application used for the rich presence ("Clippe <jeu> avec ClipForge"); empty = presence off.
 set(CLIPFORGE_DISCORD_APP_ID "" CACHE STRING "Discord application id for the rich presence (empty = default ClipForge app)")
 if(NOT CLIPFORGE_DISCORD_APP_ID)
@@ -110,6 +134,9 @@ add_test(NAME share_tests COMMAND share_tests)
 qt_add_executable(speech_tests tests/SpeechTests.cpp)
 target_link_libraries(speech_tests PRIVATE clipforge_core Qt6::Test)
 add_test(NAME speech_tests COMMAND speech_tests)
+qt_add_executable(crosshair_tests tests/CrosshairTests.cpp)
+target_link_libraries(crosshair_tests PRIVATE clipforge_crosshair Qt6::Test)
+add_test(NAME crosshair_tests COMMAND crosshair_tests)
 # Command-line prototype: pack an MP4 replay into .cfclip, export it back to MP4 (docs/research/CFCLIP.md).
 qt_add_executable(cfclip tools/cfclip/main.cpp)
 target_link_libraries(cfclip PRIVATE clipforge_archive)

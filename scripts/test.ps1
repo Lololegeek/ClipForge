@@ -12,7 +12,12 @@ if($LASTEXITCODE){throw 'Kill detection tests failed.'}
 if($LASTEXITCODE){throw 'Editing and sharing tests failed.'}
 & ./dist/ClipForge/speech_tests.exe -o artifacts/speech.txt,txt
 if($LASTEXITCODE){throw 'Automatic subtitle tests failed.'}
+& ./dist/ClipForge/crosshair_tests.exe -o artifacts/crosshair.txt,txt
+# The window over a full-screen program is skipped where Windows keeps another one in front: say so.
+Select-String artifacts/crosshair.txt -Pattern '^SKIP|^Totals' | ForEach-Object { Write-Host "Crosshair: $($_.Line)" }
+if($LASTEXITCODE){throw 'Crosshair tests failed.'}
 & ./scripts/test_interface.ps1
+& ./scripts/test_crosshair_page.ps1
 if($Capture -or $WindowCapture){
  $name=if($WindowCapture){'window-test'}else{'capture-test'}
  $data=Join-Path $PWD ("artifacts/"+$name+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
