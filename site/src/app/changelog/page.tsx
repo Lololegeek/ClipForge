@@ -10,6 +10,17 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: "1.8.0",
+    date: "1er janvier 2027",
+    summary: "Tes viseurs en PNG s’importent en un clic, transparence comprise.",
+    changes: [
+      "Nouveau : « Importer un PNG » sur la page Viseur, ou glisse tes images dessus. Chaque image devient un viseur à son nom, et tu peux en ajouter plusieurs à la fois.",
+      "Les bords vides d’une image sont retirés sans décaler son centre. Elle garde sa taille, jusqu’à 200 pixels à l’écran.",
+      "Dans l’éditeur de viseurs, dépose une image pour l’ajouter comme une forme. Agrandie deux ou trois fois, elle garde des pixels nets.",
+    ],
+    url: "https://github.com/Lololegeek/ClipForge/releases/tag/v1.8.0",
+  },
+  {
     version: "1.7.0",
     date: "1er janvier 2027",
     summary: "Un viseur au milieu de l’écran, par-dessus tes jeux, à choisir ou à créer toi-même.",
